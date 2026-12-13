@@ -324,13 +324,11 @@ function drawDrain(c, d, cx, cy, t) {
 
 function drawGutterLevel(c, L, cam, t) {
   const cx = Math.round(cam.x), cy = Math.round(cam.y);
-  if (LY.sky) c.drawImage(BG.sky, 0, 0); else R(c, 0, 0, W, H, '#202028');
+  if (LY.sky) Sky.draw(c, { x: cx, y: cy }, t); else R(c, 0, 0, W, H, '#202028');
   const tile = (img, f, y, fy) => {
-    const off = Math.round(((cx * f) % img.width + img.width) % img.width);
-    const yy = Math.round(y - cy * (fy === undefined ? f : fy));
+    const off = Math.round(((cx * f) % img.width + img.width) % img.width), yy = Math.round(y - cy * (fy === undefined ? f : fy));
     for (let x = -off; x < W; x += img.width) c.drawImage(img, x, yy);
   };
-  if (LY.clouds) tile(BG.clouds, 0.04 + 0, 4, 0.03);
   // far suburb + the Baron's power pole looming
   if (LY.far) bigTile(c, BG.far, cx, cy, 0.1, 0.08, 70, 3.2, 1.6);
   if (LY.far) {
@@ -400,20 +398,29 @@ function drawGutterFloor(c, L, cam, t) {
   }
 }
 
+// Puddles mirror the sky of the current day phase: a reflected gradient that wobbles sideways, a bright rim, drips that
+// make rings, rings behind a wading hero, and glints of the sun colour.
 function drawPuddles(c, L, cam, t) {
-  const cx = cam.x, cy = cam.y;
-  c.globalAlpha = 0.55;
-  for (const p of L.puddles) {
-    if (p.x1 - cx < 0 || p.x0 - cx > W) continue;
+  const cx = cam.x, cy = cam.y, ph = Sky.ph(), pl = G.scene && G.scene.player;
+  const top = mix(ph.top, '#3a6a98', 0.45), mid = mix(ph.hz, '#4a7aa8', 0.5), rim = mix(ph.hz, '#ffffff', 0.55);
+  for (let pi = 0; pi < L.puddles.length; pi++) {
+    const p = L.puddles[pi]; if (p.x1 - cx < 0 || p.x0 - cx > W) continue;
+    c.globalAlpha = 0.72;
     for (let x = p.x0; x < p.x1; x += 2) {
       const g = groundAt(L, x); if (isNaN(g)) continue;
-      const e = Math.min(x - p.x0, p.x1 - x);
-      const d = Math.min(5, e / 4);
-      R(c, x - cx, g - cy - d + 1, 2, d + 6, '#5a8ab0');
-      if ((x + (t >> 2)) % 23 < 4) R(c, x - cx, g - cy - d + 1, 2, 1, '#e8f6ff');
+      const e = Math.min(x - p.x0, p.x1 - x), d = Math.min(5, e / 4), sx = x - cx, y0 = g - cy - d + 1, hh = d + 6;
+      R(c, sx, y0, 2, hh, top); R(c, sx, y0 + (hh >> 1), 2, hh - (hh >> 1), mid);
+      const wob = Math.sin(t / 14 + x * 0.35) > 0.35 ? 1 : 0;                       // reflection ripples sideways
+      if (wob) R(c, sx, y0 + 2, 2, 1, mid);
+      if (e > 3) R(c, sx, y0, 2, 1, rim);                                             // lit rim along the surface
+      if ((x * 7 + (t >> 2) + pi * 11) % 29 < 2) R(c, sx, y0 + 1, 2, 1, ph.sun);       // sun glint
     }
+    c.globalAlpha = 1;
+    // rings: a drip every ~80 frames, plus one under a wading hero
+    const ring = (rx, age, big) => { const r = 2 + age * 0.45, a = 1 - age / 18; if (a <= 0) return; const gy = groundAt(L, rx); if (isNaN(gy)) return; c.globalAlpha = 0.7 * a; ell(c, rx - cx, gy - cy + 2, r * big, r * 0.32 * big, 'rgba(0,0,0,0)'); c.strokeStyle = rim; c.lineWidth = 1; c.beginPath(); c.ellipse(rx - cx, gy - cy + 2, r * big, Math.max(0.8, r * 0.3 * big), 0, 0, 6.3); c.stroke(); c.globalAlpha = 1; };
+    const age = (t + pi * 31) % 80; if (age < 18) ring(p.x0 + 6 + hash(pi * 13 + ((t + pi * 31) / 80 | 0)) * Math.max(1, p.x1 - p.x0 - 12), age, 1);
+    if (pl && pl.x > p.x0 && pl.x < p.x1 && Math.abs(pl.vx || 0) > 0.4) { const a2 = (t >> 1) % 14; ring(pl.x - Math.sign(pl.vx) * 5, a2, 1.4); }
   }
-  c.globalAlpha = 1;
 }
 
 function drawDecor(c, d, cx, cy, t) {

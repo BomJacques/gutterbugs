@@ -259,6 +259,7 @@ class LevelScene {
   drainDeath() { this.loseLife(); }
   draw(c) {
     const t = this.t, L = this.L;
+    Sky.setAct(this instanceof HubScene ? Object.keys(G.cleared || {}).filter(k => G.cleared[k]).length : this.actI);   // the hub's day advances as you clear acts
     const sh = this.shake > 0 ? { x: (Math.random() - 0.5) * 4, y: (Math.random() - 0.5) * 4 } : { x: 0, y: 0 };
     const cam = { x: Math.round(this.cam.x + sh.x), y: Math.round(this.cam.y + sh.y - (this.cam.dip || 0)) };
     const lawn = L.zone === 2;
@@ -468,7 +469,7 @@ class ZoneClearScene {
   }
   draw(c) {
     const L = this.level.L, t = this.t;
-    const cam = { x: L.boss.x0, y: 0 };
+    const cam = { x: L.boss.x0, y: 0 }; Sky.setAct(this.level.actI);
     if (L.zone === 2) { drawLawnLevel(c, L, cam, t); drawLawnFloor(c, L, cam, t); } else { drawGutterLevel(c, L, cam, t); drawGutterFloor(c, L, cam, t); }
     // Baron Squawk flies over, furious
     const mx = lerp(-80, W + 120, clamp((t - 10) / 260, 0, 1));

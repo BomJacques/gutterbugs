@@ -3,7 +3,7 @@
 // Layers (back to front): sky, clouds, roofline + rotary clothesline, colourbond fence + shrubs,
 // back lawn (animated blades), soil cutaway ground with turf, play objects, foreground blades.
 // Grass is drawn live: every blade sways with ATM.wind and bends away from the hero as it walks through.
-const BG2 = {};
+const BG2 = { rows: [] };
 function bakeLawnBG() {
   BG2.sky = makeTile(W, H, c => {
     const bands = ['#4ea6ea', '#5cb0ee', '#6cbaf0', '#7cc4f0', '#8ecdf0', '#a2d6ee', '#b6deea', '#cae4e2', '#dce8d8'];
@@ -57,7 +57,7 @@ function bladeSprite(h, dx, col, hi, st) {
   const key = st + '|' + h + '|' + dx + '|' + col + '|' + (hi || ''), hit = BLADE_CACHE.get(key); if (hit) return hit;
   const R4 = grassRamp(col), wmax = st === 2 ? 4 : st === 1 ? 3 : 2, pad = wmax + (st === 3 ? 4 : 1);
   const xmin = Math.min(0, dx) - pad, xmax = Math.max(0, dx) + pad, sw = xmax - xmin + 1, sh = h + 4, ox = -xmin, oy = h + 2;
-  const cv2 = document.createElement('canvas'); cv2.width = sw; cv2.height = sh; const g = cv2.getContext('2d');
+  const al = atlasAlloc(sw, sh), g = al.g; g.save(); g.translate(al.x, al.y);
   const cxc = 2 * Math.round(dx * 0.45) - dx / 2, steps = Math.max(6, h * 2);
   const pix = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
   for (let i = 0; i <= steps; i++) {
@@ -74,7 +74,22 @@ function bladeSprite(h, dx, col, hi, st) {
   }
   if (st === 3) { const tx = Math.round(dx) + ox, ty = oy - h; for (const [a, b, c] of [[0, 0, '#e0d490'], [-1, 1, '#c8b868'], [1, 1, '#d8c878'], [0, 2, '#c8b868'], [-1, 3, '#a89848'], [1, 3, '#b8a858'], [0, -1, '#f0e8b0']]) pix(tx + a, ty + b, c); }
   else if (hi) pix(Math.round(dx) + ox, oy - h, hi);
-  const o = { cv: cv2, ox, oy }; if (BLADE_CACHE.size > 2600) BLADE_CACHE.clear(); BLADE_CACHE.set(key, o); return o;   // hard cap: keeps memory bounded on small devices
+  g.restore();
+  const o = { cv: al.cv, sx: al.x, sy: al.y, sw, sh, ox, oy }; BLADE_CACHE.set(key, o); return o;
+}
+// All blade sprites live in a few shared 1024x1024 atlas pages (shelf-packed) instead of one canvas each: creating a sprite is then
+// just some pixels drawn, with no canvas allocation, and the memory is bounded (4 pages = 16MB). When full, everything restarts.
+const ATLAS = { pages: [], cur: -1, x: 0, y: 0, rowH: 0 };
+function atlasNewPage() {
+  if (ATLAS.pages.length >= 6) { ATLAS.cur = 0; for (const p of ATLAS.pages) p.g.clearRect(0, 0, 1024, 1024); BLADE_CACHE.clear(); }
+  else { const cv = document.createElement('canvas'); cv.width = cv.height = 1024; ATLAS.pages.push({ cv, g: cv.getContext('2d') }); ATLAS.cur = ATLAS.pages.length - 1; }
+  ATLAS.x = ATLAS.y = ATLAS.rowH = 0;
+}
+function atlasAlloc(w, h) {
+  if (ATLAS.cur < 0) atlasNewPage();
+  if (ATLAS.x + w > 1024) { ATLAS.x = 0; ATLAS.y += ATLAS.rowH + 1; ATLAS.rowH = 0; }
+  if (ATLAS.y + h > 1024) { atlasNewPage(); }
+  const pg = ATLAS.pages[ATLAS.cur], r = { cv: pg.cv, g: pg.g, x: ATLAS.x, y: ATLAS.y }; ATLAS.x += w + 1; ATLAS.rowH = Math.max(ATLAS.rowH, h); return r;
 }
 // tufts: grass grows in clumps, tall in the middle and shorter at the edges, fanning outward, with the odd bare patch
 function clump(wx, size) {
@@ -85,23 +100,25 @@ function blade(c, x, y, h, lean, col, hi, t, wx, push) {
   const w = ATM.windAt(wx, t), sway = Math.sin(t / 37 + wx * 0.11) * (1 + w * 0.08) + w * 0.15, hs = hash(wx * 5 + 1), hd = hash(wx * 9 + 3);
   let st = h < 16 ? 1 : hs < 0.2 ? 0 : hs > 0.8 && h > 22 ? 2 : 1;
   if (h > 30 && hd > 0.975) st = 3; else if (hd > 0.94 && h > 12) { st = 4; col = '#a6a052'; }   // a seed stalk or a dry straw blade
-  const hh = Math.max(4, (Math.round(h / 3) * 3) | 0), dx = clamp(Math.round(lean + sway * hh / 18 + push * hh / 14), -14, 14), s = bladeSprite(hh, dx, col, hi, st === 4 ? 1 : st);
-  c.drawImage(s.cv, Math.round(x) - s.ox, Math.round(y) - s.oy);
+  // quantise so the sprite set stays small: tall blades use coarser heights and bend in 2px steps
+  const q = h < 16 ? 2 : h < 32 ? 4 : 8, hh = Math.max(4, (Math.round(h / q) * q) | 0);
+  let dx = clamp(Math.round(lean + sway * hh / 18 + push * hh / 14), -14, 14); if (hh > 24) dx = (dx >> 1) << 1;
+  const s = bladeSprite(hh, dx, col, hi, st === 4 ? 1 : st);
+  c.drawImage(s.cv, s.sx, s.sy, s.sw, s.sh, Math.round(x) - s.ox, Math.round(y) - s.oy, s.sw, s.sh);
 }
 function grassPush(S, wx, y) {
   const p = S && S.player; if (!p || p.dead) return 0;
   const d = wx - p.x, dy = Math.abs(y - p.y);
   if (Math.abs(d) > 22 || dy > 30) return 0;
-  return sign(d) * (1 - Math.abs(d) / 22) * 5;
+  return clamp(d / 9, -1, 1) * (1 - Math.abs(d) / 22) * 5;   // continuous through zero, so blades under the hero don't flip
 }
 function drawLawnLevel(c, L, cam, t) {
   const cx = Math.round(cam.x), cy = Math.round(cam.y);
-  if (LY.sky) c.drawImage(BG2.sky, 0, 0); else R(c, 0, 0, W, H, '#202028');
+  if (LY.sky) Sky.draw(c, { x: cx, y: cy }, t); else R(c, 0, 0, W, H, '#202028');
   const tile = (img, f, y, fy) => {
     const off = Math.round(((cx * f) % img.width + img.width) % img.width), yy = Math.round(y - cy * (fy === undefined ? f : fy));
     for (let x = -off; x < W; x += img.width) c.drawImage(img, x, yy);
   };
-  if (LY.clouds) tile(BG.clouds, 0.04, 4, 0.03);
   if (LY.far) bigTile(c, BG2.far, cx, cy, 0.1, 0.08, 62, 3.2, 1.6);
   if (LY.mid) bigTile(c, BG2.fence, cx, cy, 0.32, 0.25, 150, 2.4, 0.8);
   if (!LY.lawn) return;
@@ -112,20 +129,29 @@ function drawLawnLevel(c, L, cam, t) {
   { const off = cx * 0.7; for (let sx = -60 - (off % 60); sx < W + 60; sx += 60) if (((Math.floor((sx + off) / 60)) & 1) === 0) poly(c, [sx, by, sx + 30, by, sx + 44, by + 40, sx + 14, by + 40], '#64a646'); }
   R(c, 0, by, W, 3, '#3e7a2e'); for (let x = 0; x < W; x += 2) if (hash(x + (cx >> 1)) > 0.5) P(c, x, by + 3, '#3e7a2e');
   for (let y = by + 4; y < by + 10; y += 2) for (let x = (y >> 1) % 4; x < W; x += 4) P(c, x, y, '#4e8e38');
-  for (const [f, y0, n, cols] of [[0.6, by + 8, 3, ['#6aae52', '#78ba5c', '#5ea448']], [0.7, by + 21, 3, ['#5ca642', '#6cb44c', '#4e9a38']], [0.8, by + 34, 4, ['#4e9a36', '#5eaa42', '#428a30']]]) {
-    const off = cx * f;
-    for (let sx = -4 - (off % n); sx < W + 4; sx += n) {
-      const wx = Math.round(sx + off), hsh = hash(wx * 3 + f * 100);
-      if (hsh > 0.955) { // wildflowers & clover heads on thin stems, nodding in the wind
-        const fy = Math.round(y0 - cy * (f - 0.6) * 0.6), fh = 10 + hsh * 40 * f, fx = sx + Math.round(Math.sin(t / 37 + wx * 0.11) * 1.5 + ATM.windAt(wx, t) * 0.07 * fh / 20), kind = (hsh * 1000 | 0) % 3;
-        line(c, sx, fy, fx, fy - fh, '#3e7a2e');
-        if (kind === 0) { R(c, fx - 2, fy - fh - 2, 5, 5, '#f4f0e0'); R(c, fx - 1, fy - fh - 1, 3, 3, '#f0c020'); P(c, fx, fy - fh - 3, '#fff'); P(c, fx, fy - fh + 3, '#fff'); }   // daisy
-        else if (kind === 1) { R(c, fx - 2, fy - fh - 2, 5, 4, '#e8e0f8'); R(c, fx - 1, fy - fh - 3, 3, 1, '#c8b8f0'); P(c, fx, fy - fh + 2, '#b8a8e0'); }                         // clover head
-        else { R(c, fx - 1, fy - fh - 1, 3, 3, '#f8d820'); P(c, fx - 2, fy - fh, '#e8b810'); P(c, fx + 2, fy - fh, '#e8b810'); P(c, fx, fy - fh - 2, '#e8b810'); P(c, fx, fy - fh + 2, '#e8b810'); }   // dandelion
+  // The three back rows barely move relative to each other, so each is drawn into a wide strip that is re-rendered only every
+  // 4th frame (staggered) or when it has scrolled 64px, and otherwise just blitted at the right offset. ~4x cheaper than live blades.
+  const ROWS = [[0.6, 8, 3, ['#6aae52', '#78ba5c', '#5ea448']], [0.7, 21, 3, ['#5ca642', '#6cb44c', '#4e9a38']], [0.8, 34, 4, ['#4e9a36', '#5eaa42', '#428a30']]];
+  const SW = W + 192, SH = 150, BASE = 130;
+  for (let ri = 0; ri < 3; ri++) {
+    const [f, ro, n, cols] = ROWS[ri], off = cx * f, org = Math.floor(off / 64) * 64 - 32;
+    const st = BG2.rows[ri] || (BG2.rows[ri] = { cv: makeTile(SW, SH, () => {}), org: NaN, t: -9 });
+    if (st.org !== org || (((t + ri) & 3) === 0 && st.t !== t)) {
+      const sc = st.cv.getContext('2d'); sc.clearRect(0, 0, SW, SH); st.org = org; st.t = t;
+      for (let wx = Math.ceil(org / n) * n; wx < org + SW + 4; wx += n) {
+        const sx = wx - org, hsh = hash(wx * 3 + f * 100);
+        if (hsh > 0.955) { // wildflowers & clover heads on thin stems, nodding in the wind
+          const fy = BASE, fh = 10 + hsh * 40 * f, fx = sx + Math.round(Math.sin(t / 37 + wx * 0.11) * 1.5 + ATM.windAt(wx, t) * 0.07 * fh / 20), kind = (hsh * 1000 | 0) % 3;
+          line(sc, sx, fy, fx, fy - fh, '#3e7a2e');
+          if (kind === 0) { R(sc, fx - 2, fy - fh - 2, 5, 5, '#f4f0e0'); R(sc, fx - 1, fy - fh - 1, 3, 3, '#f0c020'); P(sc, fx, fy - fh - 3, '#fff'); P(sc, fx, fy - fh + 3, '#fff'); }   // daisy
+          else if (kind === 1) { R(sc, fx - 2, fy - fh - 2, 5, 4, '#e8e0f8'); R(sc, fx - 1, fy - fh - 3, 3, 1, '#c8b8f0'); P(sc, fx, fy - fh + 2, '#b8a8e0'); }                         // clover head
+          else { R(sc, fx - 1, fy - fh - 1, 3, 3, '#f8d820'); P(sc, fx - 2, fy - fh, '#e8b810'); P(sc, fx + 2, fy - fh, '#e8b810'); P(sc, fx, fy - fh - 2, '#e8b810'); P(sc, fx, fy - fh + 2, '#e8b810'); }   // dandelion
+        }
+        const cl = clump(wx, f > 0.7 ? 26 : 16); if (cl.gap) continue;
+        blade(sc, sx, BASE, ((f > 0.7 ? 34 : 22) + hsh * 56 * f) * cl.hm, (hsh - 0.5) * 5 + cl.lb, cols[(hsh * cols.length) | 0], hsh > 0.93 ? '#d8f080' : null, t, wx, 0);
       }
-      const cl = clump(wx, f > 0.7 ? 26 : 16); if (cl.gap) continue;
-      blade(c, sx, Math.round(y0 - cy * (f - 0.6) * 0.6), ((f > 0.7 ? 34 : 22) + hsh * 56 * f) * cl.hm, (hsh - 0.5) * 5 + cl.lb, cols[(hsh * cols.length) | 0], hsh > 0.93 ? '#d8f080' : null, t, wx, 0);
     }
+    c.drawImage(st.cv, Math.round(org - off), Math.round(by + ro - cy * (f - 0.6) * 0.6) - BASE);
   }
   { // the darker ground wash starts with a dithered fade, not a hard edge
     const wy = Math.round(by + 34 - cy * 0.12);

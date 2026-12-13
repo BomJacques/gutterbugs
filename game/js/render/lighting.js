@@ -32,7 +32,8 @@ const Light = {
   },
   // call after the world is drawn, before the HUD. k scales the whole effect (for fades).
   post(c, name, cam, t, k) {
-    const z = this.spec(name); k = k === undefined ? 1 : k; if (k <= 0) return;
+    let z = this.spec(name); k = k === undefined ? 1 : k; if (k <= 0) return;
+    if ((name === 'gutter' || name === 'lawn') && typeof Sky !== 'undefined') { const p = Sky.ph(); z = Object.assign({}, z, { amb: p.amb, ambA: (z.ambA + p.ambA) * 0.55, key: p.key, shaftA: z.shaftA * p.shaft }); }
     c.save();
     // ambient colour grade: warm over the lawn, cool in the gutter, hot amber in the mite world
     if (z.ambA > 0) { c.globalCompositeOperation = 'soft-light'; c.globalAlpha = Math.min(1, z.ambA * 3 * k); R(c, 0, 0, W, H, z.amb); }
