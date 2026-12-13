@@ -186,6 +186,7 @@ class MiteScene {
     FX.draw(c, cx, 0);
     // preen bill sweeping across
     if (b.st === 'sweep') { const bx = b.x - cx; poly(c, [bx - 40, 0, bx + 10, 0, bx + 34, MITE.BILLBOT, bx - 30, MITE.BILLBOT], '#e8a028'); poly(c, [bx - 40, 0, bx - 20, 0, bx - 10, MITE.BILLBOT, bx - 30, MITE.BILLBOT], '#f8c850'); R(c, bx + 30, MITE.BILLBOT - 4, 6, 4, '#5a3410'); }
+    Light.post(c, 'mite', { x: cx }, this.t);
     // HUD
     c.globalAlpha = 0.6; R(c, 4, 4, 128, 40, '#120c18'); c.globalAlpha = 1;
     text(c, 'MITE SCALE', 8, 8, '#ffe040'); text(c, 'HOST TIME 0.25x', 8, 20, '#c8c0d8');

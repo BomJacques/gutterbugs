@@ -212,6 +212,7 @@ class BacteriaScene {
     }
     for (const n of this.nets) { const x = n.x - cx, y = n.y - cy, r = 5 + Math.sin(t / 4) * 1; for (let k = 0; k < 6; k++) { const a = k * 1.05 + t / 20; line(c, x, y, x + Math.cos(a) * r, y + Math.sin(a) * r, '#ffd0f0'); } c.strokeStyle = '#ffd0f0'; c.beginPath(); c.arc(x, y, r * 0.6, 0, 7); c.stroke(); }
     if (p.stuck > 0) { c.globalAlpha = 0.7; c.strokeStyle = '#ffd0f0'; for (let k = 0; k < 6; k++) { const a = k * 1.05; line(c, p.x - cx, p.y - cy, p.x - cx + Math.cos(a) * 14, p.y - cy + Math.sin(a) * 14, '#ffd0f0'); } c.globalAlpha = 1; text(c, 'MASH ARROWS!', p.x - cx, p.y - cy - 20, '#ff80c0', 8, 'c'); }
+    Light.post(c, 'bacteria', this.cam, t);
     // vignette like a microscope eyepiece
     const g = c.createRadialGradient(W / 2, H / 2, 70, W / 2, H / 2, 230); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,10,20,0.6)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
     // HUD

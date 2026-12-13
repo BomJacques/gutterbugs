@@ -288,6 +288,7 @@ class LevelScene {
       const yy = Math.round(H - 50 - cam.y * 0.2);
       for (let x = -off; x < W; x += img.width) c.drawImage(img, x, yy);
     }
+    Light.post(c, lawn ? 'lawn' : 'gutter', cam, t);
     if (G.noHUD) return;
     drawHUD(c, t, this.time);
     if (this.boss && !this.boss.done) this.boss.drawHUD(c);
@@ -517,7 +518,7 @@ function drawShadows(c, S, cam) {
     for (const s of S.L.solids) if (!s.gone && x >= s.x && x <= s.x + s.w && s.y >= y - 2 && s.y < (gy === gy ? gy : 1e9)) gy = s.y;
     if (gy !== gy) return;
     const d = gy - y; if (d > 120) return;
-    c.globalAlpha = 0.32 * (1 - d / 140); ell(c, x - cam.x, gy - cam.y - 1, Math.max(2, r * (1 - d / 200)), 2, '#0a0806'); c.globalAlpha = 1;
+    Light.shadow(c, S.L.zone === 2 ? 'lawn' : 'gutter', x - cam.x, gy - cam.y - 1, Math.max(2, r * (1 - d / 200)), 0.38 * (1 - d / 140));
   };
   const p = S.player; if (!p.dead && !p.hidden && !p.climb) one(p.x, p.y, 11);
   for (const e of S.enemies) if (!e.dead && e.x > cam.x - 40 && e.x < cam.x + W + 40) one(e.x, e.y, e.type === 'roach' ? 26 : 9);
