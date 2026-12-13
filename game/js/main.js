@@ -176,8 +176,10 @@ function frame(now) {
     acc -= STEP; n++;
   }
   if (n === 4) acc = 0;
+  if (Input.hitKey('KeyQ')) { Post.q = (Post.q + 2) % 3; Post.slow = 0; FX.popText && G.scene && G.scene.cam && FX.popText(G.scene.cam.x + W / 2, G.scene.cam.y + 40, 'FX ' + ['OFF', 'LOW', 'HIGH'][Post.q], '#ffffff'); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
   try { G.scene.draw(ctx); DEV.draw(ctx); } catch (e) { console.error(e); }
+  Post.watch(now - (frame.prev || now)); frame.prev = now;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

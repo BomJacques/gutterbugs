@@ -303,6 +303,7 @@ class LevelScene {
       for (let x = -off; x < W; x += img.width) c.drawImage(img, x, yy);
     }
     Light.post(c, lawn ? 'lawn' : 'gutter', cam, t);
+    Post.bloom(c); Post.hurt(c, this.player);
     if (G.noHUD) return;
     drawHUD(c, t, this.time);
     if (this.boss && !this.boss.done) this.boss.drawHUD(c);

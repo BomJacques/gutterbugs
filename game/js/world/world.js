@@ -330,7 +330,7 @@ function drawGutterLevel(c, L, cam, t) {
     for (let x = -off; x < W; x += img.width) c.drawImage(img, x, yy);
   };
   // far suburb + the Baron's power pole looming
-  if (LY.far) bigTile(c, BG.far, cx, cy, 0.1, 0.08, 70, 3.2, 1.6);
+  if (LY.far) { bigTile(c, BG.far, cx, cy, 0.1, 0.08, 70, 3.2, 1.6); Post.haze(c, 60 - cy * 0.08, 160 - cy * 0.08, 0.3); }
   if (LY.far) {
     const px = Math.round(L.len * 0.1 - cx * 0.1 + 260), py = Math.round(-40 - cy * 0.08);
     if (px > -60 && px < W + 60) {
