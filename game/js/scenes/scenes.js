@@ -229,8 +229,21 @@ class LevelScene {
     cam.x += clamp(tx - cam.x, -10, 10) * (this.lock ? 0.12 : 0.5);
     cam.x = clamp(cam.x, 0, L.len - W);
     const look = P_.poseT > CFG.cam.lookDelay ? (P_.anim === 'raise' ? -CFG.cam.lookUp : P_.anim === 'duck' ? CFG.cam.lookDown : 0) : 0; // Up/Down held: look around
-    const ty = clamp(P_.y - 150 + look, -230, 0);
-    cam.y = lerp(cam.y, ty, P_.grounded ? 0.12 : 0.06);
+    // vertical: a deadzone so small hops don't bob the view, a drop-ahead while falling fast so you can see where you land,
+    // a quick catch-up when the hero is about to leave the frame, and a small dip on a hard landing
+    const fall = P_.grounded ? 0 : clamp((P_.vy - 3) * 9, 0, 40);
+    const ty = clamp(P_.y - 150 + look + fall, -230, 0);
+    const off = P_.y - cam.y;                                    // hero's screen y
+    if (P_.grounded) { cam.air = 0; cam.y = lerp(cam.y, ty, 0.12); }
+    else {
+      cam.air = (cam.air || 0) + 1;
+      const dz = Math.abs(ty - cam.y) > 26 || cam.air > 18;       // ignore short hops; follow once the jump is big or long
+      const edge = off < 52 || off > 190;                         // hero near the top or bottom edge: follow hard
+      if (dz || edge) cam.y = lerp(cam.y, ty, edge ? 0.2 : P_.vy > 4 ? 0.1 : 0.06);
+    }
+    if (P_.grounded && cam.wasAir && cam.lastVy > 7) cam.dip = Math.min(5, (cam.lastVy - 5) * 0.8);
+    cam.wasAir = !P_.grounded; cam.lastVy = P_.vy;
+    cam.dip = (cam.dip || 0) * 0.82; if (cam.dip < 0.1) cam.dip = 0;
   }
   exitDrain(d, ds) {
     const P_ = this.player, ex = d.exit || d;
@@ -247,7 +260,7 @@ class LevelScene {
   draw(c) {
     const t = this.t, L = this.L;
     const sh = this.shake > 0 ? { x: (Math.random() - 0.5) * 4, y: (Math.random() - 0.5) * 4 } : { x: 0, y: 0 };
-    const cam = { x: Math.round(this.cam.x + sh.x), y: Math.round(this.cam.y + sh.y) };
+    const cam = { x: Math.round(this.cam.x + sh.x), y: Math.round(this.cam.y + sh.y - (this.cam.dip || 0)) };
     const lawn = L.zone === 2;
     if (lawn) drawLawnLevel(c, L, cam, t); else drawGutterLevel(c, L, cam, t);
     ATM.draw(c, cam, t, false);

@@ -19,7 +19,7 @@ Plain JavaScript, no build step. Every file is a classic script sharing the glob
 0. Restructure into folders (done, no behaviour change).
 a. Terrain, sky and lighting (done): `LIGHT` spec per zone (key direction, ambient grade, sun shafts, dithered edge and floor falloff, shadow colour). Every scene calls `Light.post()` after its world and before its HUD.
 b. Vegetation and wind (done): `ATM.windAt(wx, t)` is the one wind (swell plus gust waves that roll across the world). It drives grass, flowers, clover stems, sprinkler jets, gutter weeds and tufts, and light `FX` particles. Grass blades are cached, shaded, tapered sprites (`BLADE_CACHE`, capped at 2600 entries) in five styles (hair, lawn blade, broad, seed stalk, dry straw), grown in tufts (`clump()`) over three depth rows. A lawn frame went from about 24ms to about 9ms.
-c. Character and camera: hero animation polish, camera lookahead and zoom, touch feel.
+c. Character and camera (camera done): vertical deadzone so short hops don't bob the view, drop-ahead while falling fast, hard catch-up near the frame edge, small dip on a hard landing. Heroes already had transition poses and landing dust. Left for later: per-hero polish, a zoom that doesn't break the pixel grid.
 d. Water, clouds, day/night: gutter and hose water, parallax sky, a dawn / noon / dusk arc across the acts.
 e. Post-processing and art polish: vignette, palette grading, bloom, dither.
 f. Gameplay and audio: balance, per-level music, new sfx.
