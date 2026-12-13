@@ -193,6 +193,29 @@ class Player {
   attack(S) {
     const f = this.face, pm = this.pmul(), id = this.def.atk;
     this.atkT = 14;
+    // BOSS MOVES: while a boss fight is live, UP + ATTACK throws a high strike that reaches the boss's weak spot from the ground
+    const hi = !!(S.boss && !S.boss.defeated && Input.down('up'));
+    if (hi) {
+      const hp = 1.5 * pm; this.atkCD = 26;
+      if (id === 'web') {            // a lobbed web that arcs up and forward
+        const A = CFG.web;
+        S.attacks.push({ kind: 'web', hi: true, x: this.x + f * 8, y: this.y - 14, w: A.size + 4, h: A.size + 2, vx: f * A.speed * 0.8, vy: -A.speed * 0.75, life: A.life + 6, dmg: A.dmg * hp, stun: A.stun, hits: new Set(), proj: true });
+        sfx('web');
+      } else if (id === 'spray') {   // a tall jet of boiling spray
+        S.attacks.push({ kind: 'spray', hi: true, x: this.x + f * 6 - 15, y: this.y - 92, w: 30, h: 90, life: 16, dmg: CFG.spray.dmg * hp, hits: new Set(), face: f, follow: true, ox: f * 6 - 15, oy: -92 });
+        for (let i = 0; i < 18; i++) FX.add({ x: this.x + f * 6, y: this.y - 10, vx: (Math.random() - 0.5) * 1.2, vy: -2 - Math.random() * 3, g: 0.02, drag: 0.96, col: ['#ffffff', '#fff0b0', '#ffd060'][i % 3], size: 2, life: 22 });
+        sfx('spray');
+      } else if (id === 'slash') {   // a leaping uppercut
+        if (this.grounded) { this.vy = -4.6; this.grounded = false; this.jumping = false; }
+        S.attacks.push({ kind: 'uppercut', hi: true, x: f > 0 ? this.x : this.x - 36, y: this.y - 78, w: 36, h: 70, life: 12, dmg: CFG.slash.dmg * hp, hits: new Set(), face: f, follow: true, ox: f > 0 ? 0 : -36, oy: -78 });
+        sfx('slash');
+      } else {                       // a stink cloud lobbed up and over
+        const r = CFG.stink.r + G.power * CFG.stink.perPower + 6;
+        S.attacks.push({ kind: 'stink', hi: true, x: this.x + f * 22 - r, y: this.y - 52 - r, w: r * 2, h: r * 2, r, life: CFG.stink.life, dmg: CFG.stink.dmg * hp, tick: CFG.stink.tick, hits: new Set(), cx: this.x + f * 22, cy: this.y - 52 });
+        sfx('stink');
+      }
+      return;
+    }
     if (id === 'web') {
       const A = CFG.web; this.atkCD = A.cd;
       S.attacks.push({ kind: 'web', x: this.x + f * 10, y: this.y - 9, w: A.size + G.power * 2, h: A.size - 2 + G.power * 2, vx: f * A.speed + this.vx * 0.5, life: A.life, dmg: A.dmg * pm, stun: A.stun, hits: new Set(), proj: true });

@@ -1,4 +1,19 @@
 'use strict';
+// Shared boss damage rules. A boss lists its hurt parts; the weak spot takes a full hit, the rest of the body takes chip damage,
+// so every hero attack does something, and the weak spot (helmet / collar / open tongue) is still the fast way to win.
+const BOSS_CHIP = 0.12;     // any hit on the body
+const BOSS_OPEN = 0.5;     // melee / high strike on the weak spot while the boss is open (stomps are still a full 1)
+function bossCheckAttack(S, B, at) {
+  if (at.hits.has(B)) return;
+  for (const part of B.hurtParts()) {
+    if (!overlap(at, part.box)) continue;
+    at.hits.add(B);
+    if (part.chip || !B.isOpen()) B.damage(S, (at.kind === 'stink' ? BOSS_CHIP / 2 : BOSS_CHIP) * (at.hi ? 1.5 : 1), false, true);
+    else B.damage(S, BOSS_OPEN * (G.power >= 2 ? 2 : 1));
+    if (at.proj) at.life = 0;
+    return;
+  }
+}
 // ===== Zone 1 boss: RATTICUS, a sewer rat in Baron Squawk's mind-helmet =====
 // Scale: rat ~25cm (300px) vs ~1.3cm hero. Only the front half fits the arena.
 class Ratticus {
@@ -102,11 +117,11 @@ class Ratticus {
     }
   }
   next(delay) { this.state = 'idle'; this.st = delay || (this.angry ? 34 : 56); }
-  damage(S, n, stomp) {
+  damage(S, n, stomp, chip) {
     if (this.inv > 0 || this.state === 'defeat' || this.state === 'enter') return;
-    this.hp -= n; this.inv = 32; sfx('bosshit'); S.shake = 6;
-    FX.burst(this.hx, this.hy - 46 - this.headUp, 10, ['#ffffff', '#ffd060', GLOW], 2.4);
-    G.score += 100;
+    this.hp -= n; this.inv = chip ? 16 : 32; sfx(chip ? 'stomp' : 'bosshit'); S.shake = chip ? 2 : 6;
+    FX.burst(this.hx - 20, this.hy - 30 - this.headUp, chip ? 4 : 10, ['#ffffff', '#ffd060', GLOW], chip ? 1.6 : 2.4);
+    G.score += chip ? 20 : 100;
     if (this.hp <= 0) {
       this.hp = 0; this.state = 'defeat'; this.st = 0; this.paw = null; this.blobs = []; this.defeated = true;
       G.score += 5000; FX.popText(this.hx, this.hy - 100, '5000', '#ffe040');
@@ -114,15 +129,10 @@ class Ratticus {
       for (const e of S.enemies) if (!e.dead) e.hit(99, S);
     }
   }
-  // player attacks
-  checkAttack(S, at) {
-    if (at.hits.has(this)) return;
-    if (overlap(at, this.weakBox()) || (at.kind === 'web' && overlap(at, this.headBox()))) {
-      at.hits.add(this);
-      this.damage(S, G.power >= 2 ? 2 : 1);
-      if (at.proj) at.life = 0;
-    }
-  }
+  // player attacks: helmet = full hit, snout/head = chip (web hits the head for a full hit, as before)
+  hurtParts() { return [{ box: this.weakBox() }, { box: this.headBox(), chip: true }]; }
+  isOpen() { return this.state === 'lunge' && this.sub === 2; }   // dazed: the helmet is exposed
+  checkAttack(S, at) { bossCheckAttack(S, this, at); }
   draw(c, cam, t) {
     const A = this.a, cx = cam.x, cy = cam.y;
     // council storm-drain mouth in the kerb (the rat's lair)

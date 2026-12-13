@@ -96,21 +96,26 @@ function clump(wx, size) {
   const id = Math.floor(wx / size), pos = (wx - id * size) / size, ch = hash(id * 31 + 7);
   return { hm: (0.62 + ch * 0.7) * (1 - 0.5 * Math.pow(Math.abs(pos * 2 - 1), 1.4)), lb: (pos - 0.5) * 9 + (ch - 0.5) * 6, gap: ch < 0.1 };
 }
-function blade(c, x, y, h, lean, col, hi, t, wx, push) {
+function blade(c, x, y, h, lean, col, hi, t, wx, push, fine) {
   const w = ATM.windAt(wx, t), sway = Math.sin(t / 37 + wx * 0.11) * (1 + w * 0.08) + w * 0.15, hs = hash(wx * 5 + 1), hd = hash(wx * 9 + 3);
   let st = h < 16 ? 1 : hs < 0.2 ? 0 : hs > 0.8 && h > 22 ? 2 : 1;
   if (h > 30 && hd > 0.975) st = 3; else if (hd > 0.94 && h > 12) { st = 4; col = '#a6a052'; }   // a seed stalk or a dry straw blade
   // quantise so the sprite set stays small: tall blades use coarser heights and bend in 2px steps
   const q = h < 16 ? 2 : h < 32 ? 4 : 8, hh = Math.max(4, (Math.round(h / q) * q) | 0);
-  let dx = clamp(Math.round(lean + sway * hh / 18 + push * hh / 14), -14, 14); if (hh > 24) dx = (dx >> 1) << 1;
+  let dx = clamp(Math.round(lean + sway * hh / 18 + push * hh / 14), -14, 14); if (hh > 24 && !fine) dx = (dx >> 1) << 1;   // fine = foreground blades: 1px steps, so nothing visibly pops
   const s = bladeSprite(hh, dx, col, hi, st === 4 ? 1 : st);
   c.drawImage(s.cv, s.sx, s.sy, s.sw, s.sh, Math.round(x) - s.ox, Math.round(y) - s.oy, s.sw, s.sh);
 }
+// Blades under the hero bend away and spring back: each column keeps its own eased value, so a walking hero never makes a blade
+// snap 2px in one frame (that read as jitter in step with the sprite).
+const PUSHED = new Map();
 function grassPush(S, wx, y) {
-  const p = S && S.player; if (!p || p.dead) return 0;
-  const d = wx - p.x, dy = Math.abs(y - p.y);
-  if (Math.abs(d) > 22 || dy > 30) return 0;
-  return clamp(d / 9, -1, 1) * (1 - Math.abs(d) / 22) * 5;   // continuous through zero, so blades under the hero don't flip
+  const p = S && S.player, cur = PUSHED.get(wx) || 0; let target = 0;
+  if (p && !p.dead) { const d = wx - p.x, dy = Math.abs(y - p.y); if (Math.abs(d) <= 22 && dy <= 30) target = clamp(d / 12, -1, 1) * (1 - Math.abs(d) / 22) * 4.2; }
+  const v = cur + (target - cur) * 0.2;
+  if (Math.abs(v) < 0.04 && target === 0) { if (cur) PUSHED.delete(wx); return 0; }
+  if (PUSHED.size > 600) PUSHED.clear();
+  PUSHED.set(wx, v); return v;
 }
 function drawLawnLevel(c, L, cam, t) {
   const cx = Math.round(cam.x), cy = Math.round(cam.y);
@@ -207,7 +212,7 @@ function drawLawnFore(c, cam, t) {
     if (hsh < 0.55) continue;
     const cl = clump(wx, 34); if (cl.gap) continue;
     const h = (18 + hsh * 40) * Math.max(0.6, cl.hm);
-    blade(c, sx, base, h, (hsh - 0.7) * 12 + cl.lb * 1.3, hsh > 0.8 ? '#24561c' : '#2e6422', null, t, wx, 0);
+    blade(c, sx, base, h, (hsh - 0.7) * 12 + cl.lb * 1.3, hsh > 0.8 ? '#24561c' : '#2e6422', null, t, wx, 0, true);
   }
 }
 // hose nozzle in place of a kerb drain: green hose coil end + brass fitting, glows when you can enter

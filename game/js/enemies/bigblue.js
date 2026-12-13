@@ -74,24 +74,26 @@ class BigBlue {
     }
   }
   next(delay) { this.state = 'idle'; this.st = delay || (this.angry ? 34 : 56); this.mouth = 0; }
-  damage(S, n) {
+  damage(S, n, stomp, chip) {
     if (this.inv > 0 || this.state === 'defeat' || this.state === 'enter') return;
-    this.hp -= n; this.inv = 32; sfx('bosshit'); S.shake = 6; G.score += 100;
-    FX.burst(this.hx, this.hy - 30 - this.headUp, 10, ['#ffffff', '#6aa0ff', GLOW], 2.4);
-    if (this.tongueOut) { this.sub = 3; this.tongueOut = false; }
+    this.hp -= n; this.inv = chip ? 16 : 32; sfx(chip ? 'stomp' : 'bosshit'); S.shake = chip ? 2 : 6; G.score += chip ? 20 : 100;
+    FX.burst(this.hx - 20, this.hy - 30 - this.headUp, chip ? 4 : 10, ['#ffffff', '#6aa0ff', GLOW], chip ? 1.6 : 2.4);
+    if (this.tongueOut && !chip) { this.sub = 3; this.tongueOut = false; }
     if (this.hp <= 0) {
       this.hp = 0; this.state = 'defeat'; this.st = 0; this.tongue = 0; this.tail = null; this.defeated = true;
       G.score += 5000; FX.popText(this.hx, this.hy - 110, '5000', '#ffe040'); AU.stop();
       for (const e of S.enemies) if (!e.dead) e.hit(99, S);
     }
   }
-  checkAttack(S, at) {
-    if (at.hits.has(this)) return;
-    const dazed = this.state === 'lunge' && this.sub === 2;
-    if ((this.tongueOut && overlap(at, this.tongueBox())) || (dazed && overlap(at, this.collarBox()))) {
-      at.hits.add(this); this.damage(S, G.power >= 2 ? 2 : 1); if (at.proj) at.life = 0;
-    }
+  hurtParts() {
+    const dazed = this.state === 'lunge' && this.sub === 2, parts = [];
+    if (dazed) parts.push({ box: this.collarBox() });
+    if (this.tongueOut) parts.push({ box: this.tongueBox() });
+    parts.push({ box: this.headBox(), chip: true }, { box: { x: this.hx + 30, y: this.hy - 36, w: 130, h: 36 }, chip: true });
+    return parts;
   }
+  isOpen() { return (this.state === 'lunge' && this.sub === 2) || this.tongueOut; }
+  checkAttack(S, at) { bossCheckAttack(S, this, at); }
   draw(c, cam, t) {
     const A = this.a, cx = cam.x, cy = cam.y;
     // Hills Hoist mast + a pegged sheet's shadow drifting over the arena

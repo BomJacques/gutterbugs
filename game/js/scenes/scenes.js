@@ -155,7 +155,7 @@ class LevelScene {
     for (const at of this.attacks) {
       at.life--;
       if (at.follow) { at.x = P_.x + at.ox; at.y = P_.y + at.oy; }
-      if (at.proj) { at.x += at.vx; if (wallAt(L, at.x, at.y + at.h, 3, at.h, sign(at.vx))) at.life = 0; }
+      if (at.proj) { at.x += at.vx; at.y += at.vy || 0; if (wallAt(L, at.x, at.y + at.h, 3, at.h, sign(at.vx))) at.life = 0; }
       if (at.kind === 'stink' && this.t % at.tick === 0) at.hits.clear();
       for (const e of this.enemies) {
         if (e.dead || at.hits.has(e) || e.latched || e.hidden) continue;
@@ -201,6 +201,8 @@ class LevelScene {
       this.lock = { x0: L.boss.x0, x1: L.boss.x1 };
       this.boss = L.boss.kind === "bigblue" ? new BigBlue(this, L.boss) : new Ratticus(this, L.boss);
       AU.play('boss');
+      FX.popText(L.boss.x0 + 200, GY - 150, 'BOSS BATTLE!', '#ff6060');
+      FX.popText(L.boss.x0 + 200, GY - 134, touchUI() ? 'D-PAD UP + ATK: HIGH STRIKE' : 'UP + ATTACK: HIGH STRIKE', '#ffe040');
     }
     if (this.boss) {
       this.boss.update(this);
@@ -296,7 +298,7 @@ class LevelScene {
     for (const s of this.swoops) s.draw(c, cam, t);
     ATM.draw(c, cam, t, true);
     // foreground parallax
-    if (lawn) drawLawnFore(c, cam, t);
+    if (lawn) drawLawnFore(c, { x: this.cam.x + sh.x, y: cam.y }, t);   // unrounded camera x, so the fast foreground layer scrolls in even steps
     else if (LY.fore) {
       const img = BG.fore, f = 1.35, off = Math.round(((cam.x * f) % img.width + img.width) % img.width);
       const yy = Math.round(H - 50 - cam.y * 0.2);
@@ -379,6 +381,11 @@ function drawAttack(c, at, cam, t) {
     const cx = at.face > 0 ? x : x + at.w;
     c.beginPath(); c.arc(cx, y + at.h, at.w, at.face > 0 ? -Math.PI / 2 : Math.PI, at.face > 0 ? 0 : -Math.PI / 2); c.stroke();
     c.strokeStyle = '#8af060'; c.lineWidth = 1; c.beginPath(); c.arc(cx, y + at.h, at.w - 4, at.face > 0 ? -Math.PI / 2 : Math.PI, at.face > 0 ? 0 : -Math.PI / 2); c.stroke();
+  } else if (at.kind === 'uppercut') {
+    const k = at.life / 12; c.strokeStyle = k > 0.4 ? '#ffffff' : '#c8f0a0'; c.lineWidth = 2;
+    const bx = at.face > 0 ? x : x + at.w;
+    c.beginPath(); c.arc(bx, y + at.h, at.h * 0.9, at.face > 0 ? -Math.PI * 0.95 : -Math.PI * 0.05, at.face > 0 ? -Math.PI * 0.5 : -Math.PI * 0.5, at.face < 0); c.stroke();
+    c.strokeStyle = '#8af060'; c.lineWidth = 1; c.beginPath(); c.arc(bx, y + at.h, at.h * 0.9 - 4, at.face > 0 ? -Math.PI * 0.9 : -Math.PI * 0.1, -Math.PI * 0.5, at.face < 0); c.stroke();
   } else if (at.kind === 'stink') {
     const k = at.life / 100;
     for (let i = 0; i < 7; i++) {
