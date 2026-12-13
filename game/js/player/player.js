@@ -2,7 +2,8 @@
 // per-hero climb speed (px/frame): spider fastest (silk + claws), mantis claws, beetles slower
 const CLIMB = { skitter: { spd: 1.7 }, scythe: { spd: 1.3 }, boomer: { spd: 0.95 }, whiff: { spd: 0.85 } };
 // ===== Player (Sonic-style momentum, scaled to ~16px heroes) =====
-const PH = { ACC: 0.045, DEC: 0.45, FRC: 0.045, AIR: 0.09, GRAV: 0.19, MAXFALL: 6.5, CUT: -2.4, SLOPE: 0.11, ROLLDOWN: 0.24, ROLLUP: 0.06, ROLLFRC: 0.02 };
+const FEEL = { coyote: 5, buffer: 6 };   // frames of grace: jump just after leaving a ledge, or just before landing
+const PH = { ACC: 0.08, DEC: 0.45, FRC: 0.045, AIR: 0.09, GRAV: 0.19, MAXFALL: 6.5, CUT: -2.4, SLOPE: 0.11, ROLLDOWN: 0.24, ROLLUP: 0.06, ROLLFRC: 0.02 };
 
 // animation rate from dev mode (0 = stills)
 function DEVA() { return window.DEV && DEV.on ? (DEV.stills ? 0 : DEV.anim) : 1; }
@@ -39,6 +40,9 @@ class Player {
     let L_ = ctl && Input.down('left'), R_ = ctl && Input.down('right');
     if (this.auto) { L_ = false; R_ = this.auto > 0; }
     const jumpHit = ctl && Input.hit('jump'), jumpHeld = ctl && Input.down('jump');
+    this.jbuf = jumpHit ? FEEL.buffer : Math.max(0, (this.jbuf || 0) - 1);     // a press is remembered for a few frames
+    if (this.grounded) this.coyote = FEEL.coyote; else if (this.coyote > 0) this.coyote--;
+    if (this.sq && this.sq.t > 0) this.sq.t--;
 
     // tick latched on: mash to shake off
     if (this.latch) {
@@ -82,7 +86,8 @@ class Player {
       this.vx = this.gsp;
       if (jumpHit && this.support && this.support.oneway && Input.down('down') && !this.rolling) {   // DOWN + JUMP: drop through a thin ledge
         this.dropT = 14; this.grounded = false; this.support = null; this.vy = 1.2; this.y += 2; this.crawling = false;
-      } else if (jumpHit && !(this.crawling && this.roofAbove(L))) {
+      } else if (this.jbuf > 0 && !(this.crawling && this.roofAbove(L))) {
+        this.jbuf = 0; this.coyote = 0; this.sq = { k: 0.2, t: 6, d: 6 };
         this.crawling = false; this.airAtk = true;
         this.vy = -this.def.jump * (this.inMud ? 0.72 : this.inWater ? 0.9 : 1);
         this.grounded = false; this.jumping = true; this.support = null;
@@ -93,8 +98,14 @@ class Player {
       if (R_) { this.vx = Math.min(this.vx + PH.AIR, Math.max(this.vx, this.top)); this.face = 1; }
       if (this.vy < 0 && this.vy > -2.6) this.vx -= this.vx / 40;
       if (this.jumping && !jumpHeld && this.vy < PH.CUT && !this.springing) this.vy = PH.CUT;
+      // coyote time: a jump pressed just after running off a ledge still works
+      let cj = false;
+      if (this.jbuf > 0 && this.coyote > 0 && !this.jumping && !this.hurt && !this.springing && this.vy >= 0) {
+        this.jbuf = 0; this.coyote = 0; this.sq = { k: 0.2, t: 6, d: 6 };
+        this.vy = -this.def.jump * (this.inMud ? 0.72 : this.inWater ? 0.9 : 1); this.jumping = true; this.airAtk = true; sfx('jump'); cj = true;
+      }
       // hero air abilities
-      if (this.def.id === 'boomer' && jumpHit && !this.blastUsed && !this.hurt) {
+      if (this.def.id === 'boomer' && jumpHit && !cj && !this.blastUsed && !this.hurt) {
         this.blastUsed = true; this.vy = -4.2; this.jumping = true;
         S.attacks.push({ kind: 'blast', x: this.x - 14, y: this.y - 2, w: 28, h: 22, life: 10, dmg: 2 * this.pmul(), hits: new Set() });
         FX.burst(this.x, this.y, 14, ['#fff6c0', '#ffd060', '#ffffff', '#f08a24'], 2.2, 0.05, 18);
@@ -164,6 +175,8 @@ class Player {
     this.setAnim();
   }
   land(s) {
+    const iv = this.vy;
+    if (iv > 1.5 && !this.hurt) this.sq = { k: -Math.min(0.22, 0.08 + iv * 0.025), t: 6, d: 6 };   // squash on impact, harder from a longer fall
     this.grounded = true; this.vy = 0; this.gsp = this.vx; this.jumping = false; this.springing = false;
     this.blastUsed = false; this.gliding = false; this.support = s; this.airAtk = false;
     if (s && s.dew && !this.hurt) { this.vy = -5.4; this.grounded = false; this.springing = true; this.support = null; s.squash = 8; sfx('spring'); }
@@ -251,12 +264,14 @@ class Player {
       this.hurt = true; this.grounded = false; this.rolling = false; this.climb = null; this.support = null;
       this.vy = -3.6; this.vx = (this.x < (srcX === undefined ? this.x + this.face : srcX) ? -1 : 1) * 1.8;
       this.inv = CFG.rules.invFrames;
+      S.hitstop = Math.max(S.hitstop || 0, 7); S.shake = Math.max(S.shake || 0, 10);
       if (S.boss && S.boss.onPlayerHit) S.boss.onPlayerHit(S);
       sfx('hurt'); sfx('scatter');
     } else this.die(S);
   }
   die(S) {
     if (this.dead) return;
+    S.hitstop = Math.max(S.hitstop || 0, 8);
     this.dead = true; this.vy = -5; this.deadT = 0; this.climb = null; this.latch = null;
     AU.stop(); sfx('die');
   }
@@ -358,6 +373,9 @@ class Player {
       spr(c, img, x - this.climb.dir * 4, y - 6, this.climb.dir < 0, 1, -Math.PI / 2 * this.climb.dir);   // head up the wall, feet on it, on either side
     } else if (this.dead) {
       spr(c, img, x, y, this.face < 0, 1, Math.PI);
+    } else if (this.sq && this.sq.t > 0 && img) {   // squash and stretch about the feet, in whole pixels
+      const k = this.sq.k * (this.sq.t / this.sq.d), w = Math.max(1, Math.round(img.width * (1 - k * 0.8))), h = Math.max(1, Math.round(img.height * (1 + k)));
+      c.save(); c.translate(Math.round(x), Math.round(y)); if (face < 0) c.scale(-1, 1); c.drawImage(img, -Math.round(w / 2), -h, w, h); c.restore();
     } else {
       spr(c, img, x, y, face < 0);
     }

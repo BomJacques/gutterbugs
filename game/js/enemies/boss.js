@@ -126,7 +126,7 @@ class Ratticus {
   }
   damage(S, n, stomp, chip) {
     if (this.inv > 0 || this.state === 'defeat' || this.state === 'enter') return;
-    this.hp -= n; this.inv = chip ? 16 : 32; sfx(chip ? 'stomp' : 'bosshit'); S.shake = chip ? 2 : 6;
+    this.hp -= n; this.inv = chip ? 16 : 32; sfx(chip ? 'stomp' : 'bosshit'); S.shake = chip ? 2 : 8; if (!chip) S.hitstop = Math.max(S.hitstop || 0, 5);
     FX.burst(this.hx - 20, this.hy - 30 - this.headUp, chip ? 4 : 10, ['#ffffff', '#ffd060', GLOW], chip ? 1.6 : 2.4);
     G.score += chip ? 20 : 100;
     if (this.hp <= 0) {

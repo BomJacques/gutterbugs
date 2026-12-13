@@ -31,3 +31,9 @@ After each milestone: run it, take 3 screenshots per level, critique them agains
 - Boss moves: while a boss fight is live, UP + ATTACK is a high strike per hero (Skitter lobs a web, Boomer a tall spray jet, Scythe a leaping uppercut, Whiff a lobbed stink cloud). A BOSS BATTLE banner says so when the arena locks.
 - Art: `enemies/bossart.js` bakes Ratticus and Big Blue parts (heads with open and closed mouths, bodies, paws, helmet, collar) once with `bake()`; the weak spot glows gold while it is hittable.
 - Grass sprites are built from pixel buffers (`bladeSprite`), packed into atlas pages, and the lawn pre-builds them during the title card (`warmGrass`).
+
+## Game feel pass (2026-12-13)
+- `FEEL` in `player/player.js`: coyote 5 frames, jump buffer 6 frames (a press is also kept through hit-stop). `PH.ACC` 0.045 to 0.08 (top speed in about 43 frames, was 77).
+- Hit-stop: 7 frames when hurt, 8 on death, 5 on non-chip boss hits (3 on enemy hits, unchanged). Shake is a decaying sine offset, not random per frame.
+- Hero squash and stretch about the feet (`this.sq`, 6 frames): stretch on jump, squash on landing scaled by fall speed.
+- Loop: still a fixed 60 Hz step. When the screen refreshes faster than about 75 Hz (`rafEma < 13.5`), `drawBlended` draws the hero, enemies and camera part-way between their last two simulated positions.

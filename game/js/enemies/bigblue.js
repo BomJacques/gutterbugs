@@ -82,7 +82,7 @@ class BigBlue {
   }
   damage(S, n, stomp, chip) {
     if (this.inv > 0 || this.state === 'defeat' || this.state === 'enter') return;
-    this.hp -= n; this.inv = chip ? 16 : 32; sfx(chip ? 'stomp' : 'bosshit'); S.shake = chip ? 2 : 6; G.score += chip ? 20 : 100;
+    this.hp -= n; this.inv = chip ? 16 : 32; sfx(chip ? 'stomp' : 'bosshit'); S.shake = chip ? 2 : 8; if (!chip) S.hitstop = Math.max(S.hitstop || 0, 5); G.score += chip ? 20 : 100;
     FX.burst(this.hx - 20, this.hy - 30 - this.headUp, chip ? 4 : 10, ['#ffffff', '#6aa0ff', GLOW], chip ? 1.6 : 2.4);
     if (this.tongueOut && !chip) { this.sub = 3; this.tongueOut = false; }
     if (this.hp <= 0) {

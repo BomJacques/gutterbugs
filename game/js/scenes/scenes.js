@@ -64,7 +64,7 @@ class LevelScene {
   }
   enter() { AU.play(this.boss && !this.boss.defeated ? 'boss' : this.music); }
   update() {
-    if (this.hitstop > 0) { this.hitstop--; FX.update(); return; } // impact freeze on kills
+    if (this.hitstop > 0) { this.hitstop--; FX.update(); if (this.player && Input.hit('jump')) this.player.jbuf = FEEL.buffer; return; } // impact freeze; a jump pressed meanwhile is kept
     ATM.update(this.t);
     if (Input.hit('start') && !this.player.dead) { this.paused = !this.paused; sfx('select'); }
     if (this.paused) return;
@@ -264,7 +264,9 @@ class LevelScene {
     const t = this.t, L = this.L;
     BLADE_BUDGET = 40;
     Sky.setAct(this instanceof HubScene ? Object.keys(G.cleared || {}).filter(k => G.cleared[k]).length : this.actI);   // the hub's day advances as you clear acts
-    const sh = this.shake > 0 ? { x: (Math.random() - 0.5) * 4, y: (Math.random() - 0.5) * 4 } : { x: 0, y: 0 };
+    // trauma-style shake: strong at first, fading smoothly (amplitude falls with the square of what's left)
+    const sk = Math.min(1, this.shake / 24), amp = this.shake > 0 ? sk * sk * 5 + 0.5 : 0;
+    const sh = amp ? { x: Math.sin(t * 2.7 + 1.3) * amp, y: Math.cos(t * 3.3) * amp * 0.8 } : { x: 0, y: 0 };
     const cam = { x: Math.round(this.cam.x + sh.x), y: Math.round(this.cam.y + sh.y - (this.cam.dip || 0)) };
     const lawn = L.zone === 2;
     if (lawn) drawLawnLevel(c, L, cam, t); else drawGutterLevel(c, L, cam, t);

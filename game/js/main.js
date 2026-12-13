@@ -167,18 +167,34 @@ class BootScene {
 G.scene = new BootScene();
 let last = performance.now(), acc = 0;
 const STEP = 1000 / 60;
+// Fixed 60 Hz simulation. On screens faster than ~75 Hz the hero, enemies and camera are drawn part-way between their last two
+// simulated positions, so motion is smooth at 144 Hz instead of repeating each frame 2-3 times.
+let rafEma = 16.7;
+function snapshot(S) {
+  if (!S || !S.player) return;
+  const p = S.player; p._px = p.x; p._py = p.y;
+  if (S.cam) { S.cam._px = S.cam.x; S.cam._py = S.cam.y; }
+  if (S.enemies) for (const e of S.enemies) { e._px = e.x; e._py = e.y; }
+}
+function drawBlended(S, a) {
+  const saved = [], set = o => { if (!o || o._px === undefined) return; const dx = o.x - o._px, dy = o.y - o._py; if (Math.abs(dx) > 40 || Math.abs(dy) > 40) return; saved.push(o, o.x, o.y); o.x = o._px + dx * a; o.y = o._py + dy * a; };
+  set(S.player); set(S.cam); if (S.enemies) for (const e of S.enemies) set(e);
+  try { S.draw(ctx); } finally { for (let i = 0; i < saved.length; i += 3) { saved[i].x = saved[i + 1]; saved[i].y = saved[i + 2]; } }
+}
 function frame(now) {
+  rafEma += (Math.min(100, now - last) - rafEma) * 0.05;
   acc += DEV.scaleDt(Math.min(100, now - last)); last = now;
   let n = 0;
   while (acc >= STEP && n < 4) {
     Input.update();
+    snapshot(G.scene);
     if (DEV.shouldUpdate()) try { G.scene.update(); DEV.afterUpdate(); } catch (e) { console.error(e); }
     acc -= STEP; n++;
   }
   if (n === 4) acc = 0;
   if (Input.hitKey('KeyQ')) { Post.q = (Post.q + 2) % 3; Post.slow = 0; FX.popText && G.scene && G.scene.cam && FX.popText(G.scene.cam.x + W / 2, G.scene.cam.y + 40, 'FX ' + ['OFF', 'LOW', 'HIGH'][Post.q], '#ffffff'); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
-  try { G.scene.draw(ctx); DEV.draw(ctx); } catch (e) { console.error(e); }
+  try { if (rafEma < 13.5 && G.scene.player && G.scene.cam && !G.scene.paused) drawBlended(G.scene, acc / STEP); else G.scene.draw(ctx); DEV.draw(ctx); } catch (e) { console.error(e); }
   Post.watch(now - (frame.prev || now)); frame.prev = now;
   requestAnimationFrame(frame);
 }
