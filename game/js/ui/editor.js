@@ -7,11 +7,11 @@
 
 // ---------- tunable tables ----------
 DEV.tables = function () {
-  const T = [{ id: 'PH', label: 'Physics', file: 'js/player.js', decl: 'const PH', obj: PH }];
-  HEROES.forEach((h, i) => T.push({ id: 'H' + i, label: 'Hero: ' + h.name, file: 'js/sprites.js', decl: 'HEROES[' + i + ']', obj: h, keys: ['top', 'jump', 'h'] }));
-  for (const k in EDEF) T.push({ id: 'E_' + k, label: 'Enemy: ' + k, file: 'js/enemies.js', decl: 'EDEF.' + k, obj: EDEF[k] });
-  for (const k in CFG) T.push({ id: 'C_' + k, label: 'Game: ' + k, file: 'js/core.js', decl: 'CFG.' + k, obj: CFG[k] });
-  T.push({ id: 'SW', label: 'Gnat swarm', file: 'js/atmos.js', decl: 'ATM.SW', obj: ATM.SW });
+  const T = [{ id: 'PH', label: 'Physics', file: 'js/player/player.js', decl: 'const PH', obj: PH }];
+  HEROES.forEach((h, i) => T.push({ id: 'H' + i, label: 'Hero: ' + h.name, file: 'js/render/sprites.js', decl: 'HEROES[' + i + ']', obj: h, keys: ['top', 'jump', 'h'] }));
+  for (const k in EDEF) T.push({ id: 'E_' + k, label: 'Enemy: ' + k, file: 'js/enemies/enemies.js', decl: 'EDEF.' + k, obj: EDEF[k] });
+  for (const k in CFG) T.push({ id: 'C_' + k, label: 'Game: ' + k, file: 'js/core/core.js', decl: 'CFG.' + k, obj: CFG[k] });
+  T.push({ id: 'SW', label: 'Gnat swarm', file: 'js/render/atmos.js', decl: 'ATM.SW', obj: ATM.SW });
   T.forEach(t => { t.keys = (t.keys || Object.keys(t.obj)).filter(k => typeof t.obj[k] === 'number'); });
   return T;
 };
@@ -55,9 +55,9 @@ DEV.diff = function () {
   const d = this.defaults, n = this.snapshot(), out = [];
   const add = (file, key, was, now) => { if (JSON.stringify(was) !== JSON.stringify(now)) out.push({ file, key, was, now }); };
   for (const t of this._tables) for (const k of t.keys) add(t.file, t.decl + '.' + k, d.tune[t.id][k], n.tune[t.id][k]);
-  for (const k in n.layers) add('js/core.js', 'LY.' + k, d.layers[k], n.layers[k]);
-  add('js/atmos.js', 'ATM.on', d.atm.on, n.atm.on); add('js/atmos.js', 'ATM.density', d.atm.density, n.atm.density);
-  for (const a in n.levels) add('js/leveledits.js', 'LEVEL_EDITS[' + a + '] (' + this.actLabel(+a) + ')', d.levels[a] ? 'edited' : 'none',
+  for (const k in n.layers) add('js/core/core.js', 'LY.' + k, d.layers[k], n.layers[k]);
+  add('js/render/atmos.js', 'ATM.on', d.atm.on, n.atm.on); add('js/render/atmos.js', 'ATM.density', d.atm.density, n.atm.density);
+  for (const a in n.levels) add('js/world/leveledits.js', 'LEVEL_EDITS[' + a + '] (' + this.actLabel(+a) + ')', d.levels[a] ? 'edited' : 'none',
     this.editSummary(n.levels[a]));
   return { changes: out, snap: n };
 };
@@ -79,17 +79,17 @@ DEV.exportForCode = async function () {
   const md = [
     '# Gutterbugs tuning export', '', 'Exported ' + new Date().toISOString() + ' from dev mode.',
     'To apply: tell Claude "apply game/exports/tuning-patch.md". Each row maps to one value in the source.',
-    'Level edits are also written as a ready-to-use file: game/exports/leveledits.js (replaces game/js/leveledits.js\'s LEVEL_EDITS).', '',
+    'Level edits are also written as a ready-to-use file: game/exports/leveledits.js (replaces game/js/world/leveledits.js\'s LEVEL_EDITS).', '',
     '## Changes to bake into the code', '',
     changes.length ? '| File | Setting | Was | Now |\n|---|---|---|---|\n' + changes.map(c => `| ${c.file} | ${c.key} | ${_lit(c.was)} | ${_lit(c.now)} |`).join('\n') : '_No changes from the shipped values._',
     '', '## Replacement code', '', '```js',
-    '// js/player.js', 'const PH = ' + _lit(tbl('PH')) + ';', '',
-    '// js/core.js', 'const CFG = {', Object.keys(CFG).map(k => '  ' + k + ': ' + _lit(tbl('C_' + k))).join(',\n'), '};',
+    '// js/player/player.js', 'const PH = ' + _lit(tbl('PH')) + ';', '',
+    '// js/core/core.js', 'const CFG = {', Object.keys(CFG).map(k => '  ' + k + ': ' + _lit(tbl('C_' + k))).join(',\n'), '};',
     'const LY = ' + _lit(snap.layers) + ';', '',
-    '// js/enemies.js (numeric fields of EDEF)', ...Object.keys(EDEF).map(k => '// ' + k + ': ' + _lit(tbl('E_' + k))), '',
-    '// js/sprites.js (HEROES entries)', ...HEROES.map((h, i) => '// ' + h.name + ': ' + _lit(tbl('H' + i))), '',
-    '// js/atmos.js', `on: ${snap.atm.on}, density: ${snap.atm.density},`, 'SW: ' + _lit(tbl('SW')) + ',', '',
-    '// js/leveledits.js', edits, '```', '', '## Dev-only settings (not shipped)', '',
+    '// js/enemies/enemies.js (numeric fields of EDEF)', ...Object.keys(EDEF).map(k => '// ' + k + ': ' + _lit(tbl('E_' + k))), '',
+    '// js/render/sprites.js (HEROES entries)', ...HEROES.map((h, i) => '// ' + h.name + ': ' + _lit(tbl('H' + i))), '',
+    '// js/render/atmos.js', `on: ${snap.atm.on}, density: ${snap.atm.density},`, 'SW: ' + _lit(tbl('SW')) + ',', '',
+    '// js/world/leveledits.js', edits, '```', '', '## Dev-only settings (not shipped)', '',
     `game speed ${this.timeScale}, anim speed ${this.anim}, stills ${this.stills}, hitboxes ${this.hit}, god ${this.god}, infinite lives ${this.infLives}`,
     '', '## Raw JSON', '', '```json', JSON.stringify({ changes, snapshot: snap }, null, 1), '```', ''].join('\n');
   this.el.querySelector('[data-json]').value = md;

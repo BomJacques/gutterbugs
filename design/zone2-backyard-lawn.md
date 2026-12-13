@@ -1,6 +1,6 @@
 # Zone 2: Backyard Lawn (layout map v0.1)
 
-**Status:** this is a playable greybox. It's in `game/js/zone2.js` and you open it in dev mode with **Z2 Act 1 / 2 / 3**.
+**Status:** this is a playable greybox. It's in `game/js/world/zone2.js` and you open it in dev mode with **Z2 Act 1 / 2 / 3**.
 - It uses Zone 1 art, and the code marks every stand-in object with "PH:".
 - The bot completes all 3 acts with all 4 heroes.
 - You can edit any part of it live in the dev-mode **Level editor**. Map PNGs come from the "Map + markers" button.

@@ -32,4 +32,4 @@ Touch controls appear automatically on touch devices. Force with `?touch=1`, hid
 
 Title screen: R new random seed, C classic layout, H hub / linear acts, N new game. On touch these are the buttons at the top of the title screen.
 
-Design notes are in `DESIGN.md` and `design/`.
+Design notes are in `DESIGN.md` and `design/`. Code layout and milestones: `design/ARCHITECTURE.md`.

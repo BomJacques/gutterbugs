@@ -145,11 +145,11 @@ const DEV = {
   diff() {
     const d = this.defaults, n = this.snapshot(), out = [];
     const add = (file, key, was, now) => { if (JSON.stringify(was) !== JSON.stringify(now)) out.push({ file, key, was, now }); };
-    for (const k in n.PH) add('js/player.js', 'PH.' + k, d.PH[k], n.PH[k]);
-    n.heroes.forEach((h, i) => { for (const k in h) add('js/sprites.js', 'HEROES[' + i + '].' + k + ' (' + HEROES[i].name + ')', d.heroes[i][k], h[k]); });
-    for (const k in n.layers) add('js/core.js', 'LY.' + k, d.layers[k], n.layers[k]);
-    add('js/atmos.js', 'ATM.on', d.atm.on, n.atm.on); add('js/atmos.js', 'ATM.density', d.atm.density, n.atm.density);
-    for (const k in n.atm.SW) add('js/atmos.js', 'ATM.SW.' + k, d.atm.SW[k], n.atm.SW[k]);
+    for (const k in n.PH) add('js/player/player.js', 'PH.' + k, d.PH[k], n.PH[k]);
+    n.heroes.forEach((h, i) => { for (const k in h) add('js/render/sprites.js', 'HEROES[' + i + '].' + k + ' (' + HEROES[i].name + ')', d.heroes[i][k], h[k]); });
+    for (const k in n.layers) add('js/core/core.js', 'LY.' + k, d.layers[k], n.layers[k]);
+    add('js/render/atmos.js', 'ATM.on', d.atm.on, n.atm.on); add('js/render/atmos.js', 'ATM.density', d.atm.density, n.atm.density);
+    for (const k in n.atm.SW) add('js/render/atmos.js', 'ATM.SW.' + k, d.atm.SW[k], n.atm.SW[k]);
     return { changes: out, snap: n };
   },
   async exportForCode() {
@@ -161,10 +161,10 @@ const DEV = {
       '## Changes to bake into the code', '',
       changes.length ? '| File | Setting | Was | Now |\n|---|---|---|---|\n' + changes.map(c => `| ${c.file} | ${c.key} | ${JSON.stringify(r6(c.was))} | ${JSON.stringify(r6(c.now))} |`).join('\n') : '_No changes from the shipped values._',
       '', '## Replacement code', '', '```js',
-      '// js/player.js', 'const PH = ' + lit(snap.PH) + ';', '',
-      '// js/sprites.js (HEROES entries)', ...snap.heroes.map((h, i) => `// ${HEROES[i].name}: top: ${r6(h.top)}, jump: ${r6(h.jump)}`), '',
-      '// js/core.js', 'const LY = ' + lit(snap.layers) + ';', '',
-      '// js/atmos.js', `on: ${snap.atm.on}, density: ${r6(snap.atm.density)},`, 'SW: ' + lit(snap.atm.SW) + ',',
+      '// js/player/player.js', 'const PH = ' + lit(snap.PH) + ';', '',
+      '// js/render/sprites.js (HEROES entries)', ...snap.heroes.map((h, i) => `// ${HEROES[i].name}: top: ${r6(h.top)}, jump: ${r6(h.jump)}`), '',
+      '// js/core/core.js', 'const LY = ' + lit(snap.layers) + ';', '',
+      '// js/render/atmos.js', `on: ${snap.atm.on}, density: ${r6(snap.atm.density)},`, 'SW: ' + lit(snap.atm.SW) + ',',
       '```', '', '## Dev-only settings (not shipped)', '',
       `game speed ${this.timeScale}, anim speed ${this.anim}, stills ${this.stills}, hitboxes ${this.hit}, god ${this.god}, infinite lives ${this.infLives}`,
       '', '## Raw JSON', '', '```json', JSON.stringify({ changes, snapshot: snap }, null, 1), '```', ''].join('\n');
