@@ -251,6 +251,7 @@ class Player {
       this.hurt = true; this.grounded = false; this.rolling = false; this.climb = null; this.support = null;
       this.vy = -3.6; this.vx = (this.x < (srcX === undefined ? this.x + this.face : srcX) ? -1 : 1) * 1.8;
       this.inv = CFG.rules.invFrames;
+      if (S.boss && S.boss.onPlayerHit) S.boss.onPlayerHit(S);
       sfx('hurt'); sfx('scatter');
     } else this.die(S);
   }

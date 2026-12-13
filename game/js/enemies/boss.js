@@ -110,13 +110,20 @@ class Ratticus {
     // contact damage (not while dazed on the ground, then the head is safe to stand on)
     if (this.state !== 'defeat' && this.state !== 'enter') {
       const pb = P_.box();
-      const dazed = this.state === 'lunge' && this.sub === 2;
+      const dazed = this.state === 'lunge' && this.sub >= 2;   // dazed AND retreating are safe: the head never sweeps back over you
       // stomp on the helmet
       if (P_.vy > 0 && !P_.grounded && overlap(pb, this.weakBox())) { this.damage(S, 1, true); P_.vy = -4.2; P_.jumping = false; }
       else if (!dazed && overlap(pb, this.headBox())) P_.hit(S, this.hx);
     }
   }
   next(delay) { this.state = 'idle'; this.st = delay || (this.angry ? 34 : 56); }
+  // the hero was just hit: break off the current attack and back away, so the boss never keeps pressing a hurt hero
+  onPlayerHit(S) {
+    if (this.state === 'lunge' && this.sub <= 1) { this.sub = 3; this.eyeFlash = 0; }
+    else if (this.state === 'slam') { this.paw = null; this.next(90); }
+    else if (this.state === 'spit') { this.mouth = 0; this.next(90); }
+    else if (this.state === 'idle') this.st = Math.max(this.st, 70);
+  }
   damage(S, n, stomp, chip) {
     if (this.inv > 0 || this.state === 'defeat' || this.state === 'enter') return;
     this.hp -= n; this.inv = chip ? 16 : 32; sfx(chip ? 'stomp' : 'bosshit'); S.shake = chip ? 2 : 6;

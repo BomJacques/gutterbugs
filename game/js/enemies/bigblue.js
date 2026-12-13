@@ -67,13 +67,19 @@ class BigBlue {
     // the extending tongue hurts; a resting tongue is a target you can stand on
     if (this.state === 'tongue' && this.sub === 1 && !P_.dead && overlap(P_.box(), this.tongueBox())) P_.hit(S, this.hx);
     if (this.state !== 'defeat' && this.state !== 'enter') {
-      const pb = P_.box(), dazed = this.state === 'lunge' && this.sub === 2;
+      const pb = P_.box(), dazed = this.state === 'lunge' && this.sub >= 2;   // dazed AND retreating are safe
       if (dazed && P_.vy > 0 && !P_.grounded && overlap(pb, this.collarBox())) { this.damage(S, 1); P_.vy = -4.4; P_.jumping = false; }
       else if (this.tongueOut && P_.vy > 0 && !P_.grounded && overlap(pb, this.tongueBox())) { this.damage(S, 1); P_.vy = -4; P_.jumping = false; }
       else if (!dazed && overlap(pb, this.headBox())) P_.hit(S, this.hx);
     }
   }
   next(delay) { this.state = 'idle'; this.st = delay || (this.angry ? 34 : 56); this.mouth = 0; }
+  // the hero was just hit: break off the current attack and back away
+  onPlayerHit(S) {
+    if (this.state === 'lunge' && this.sub <= 1) this.sub = 3;
+    else if (this.state === 'tongue' && this.sub <= 2) { this.sub = 3; this.tongueOut = false; }
+    else if (this.state === 'idle') this.st = Math.max(this.st, 70);
+  }
   damage(S, n, stomp, chip) {
     if (this.inv > 0 || this.state === 'defeat' || this.state === 'enter') return;
     this.hp -= n; this.inv = chip ? 16 : 32; sfx(chip ? 'stomp' : 'bosshit'); S.shake = chip ? 2 : 6; G.score += chip ? 20 : 100;
