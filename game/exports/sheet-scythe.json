@@ -1,0 +1,92 @@
+{
+ "cell": [
+  64,
+  44
+ ],
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8
+  },
+  "walk": {
+   "row": 1,
+   "frames": 12
+  },
+  "run": {
+   "row": 2,
+   "frames": 12
+  },
+  "start": {
+   "row": 3,
+   "frames": 3
+  },
+  "skid": {
+   "row": 4,
+   "frames": 3
+  },
+  "turn": {
+   "row": 5,
+   "frames": 4
+  },
+  "duck": {
+   "row": 6,
+   "frames": 3
+  },
+  "unduck": {
+   "row": 7,
+   "frames": 3
+  },
+  "raise": {
+   "row": 8,
+   "frames": 3
+  },
+  "lower": {
+   "row": 9,
+   "frames": 3
+  },
+  "takeoff": {
+   "row": 10,
+   "frames": 3
+  },
+  "rise": {
+   "row": 11,
+   "frames": 3
+  },
+  "fall": {
+   "row": 12,
+   "frames": 3
+  },
+  "land": {
+   "row": 13,
+   "frames": 3
+  },
+  "attack": {
+   "row": 14,
+   "frames": 5
+  },
+  "hurt": {
+   "row": 15,
+   "frames": 2
+  },
+  "lunge": {
+   "row": 16,
+   "frames": 2
+  },
+  "rear-walk": {
+   "row": 17,
+   "frames": 8
+  },
+  "rear-idle": {
+   "row": 18,
+   "frames": 1
+  },
+  "rear-jump": {
+   "row": 19,
+   "frames": 1
+  },
+  "rear-attack": {
+   "row": 20,
+   "frames": 1
+  }
+ }
+}

@@ -1,0 +1,258 @@
+'use strict';
+// ===== Zone 2: BACKYARD LAWN renderer =====
+// Layers (back to front): sky, clouds, roofline + rotary clothesline, colourbond fence + shrubs,
+// back lawn (animated blades), soil cutaway ground with turf, play objects, foreground blades.
+// Grass is drawn live: every blade sways with ATM.wind and bends away from the hero as it walks through.
+const BG2 = {};
+function bakeLawnBG() {
+  BG2.sky = makeTile(W, H, c => {
+    const bands = ['#4ea6ea', '#5cb0ee', '#6cbaf0', '#7cc4f0', '#8ecdf0', '#a2d6ee', '#b6deea', '#cae4e2', '#dce8d8'];
+    for (let i = 0; i < bands.length; i++) { R(c, 0, i * 14, W, 14, bands[i]); if (i > 0) for (let x = (i % 2) * 2; x < W; x += 4) P(c, x, i * 14, bands[i - 1]); }
+    R(c, 0, bands.length * 14, W, H, '#dce8d8');
+  });
+  // far: neighbouring rooflines, a gum tree, the Hills Hoist silhouette (parallax ~0.1)
+  BG2.far = makeTile(900, 120, (c, w, h) => {
+    const r = rng(41);
+    for (let i = 0; i < 5; i++) { const x = i * 190 + r() * 40; ell(c, x, 84, 60 + r() * 30, 40, '#94bca2'); ell(c, x + 30, 70, 30, 26, '#a6caae'); }
+    // gum tree
+    { const x = 610; line(c, x, h, x + 6, 30, '#c8c0b0', 5); line(c, x + 4, 60, x - 26, 34, '#c8c0b0', 3); line(c, x + 5, 50, x + 34, 26, '#c8c0b0', 3);
+      for (let k = 0; k < 7; k++) ell(c, x - 40 + k * 14, 22 + (k % 3) * 8, 18, 12, ['#7aa48a', '#86ae94', '#6e9a80'][k % 3]); }
+    for (let i = 0; i < 3; i++) {
+      const x = i * 300 + 20 + r() * 40, hw = 150, base = 116;
+      poly(c, [x - 12, base - 46, x + hw / 2, base - 82, x + hw + 12, base - 46], i % 2 ? '#a07a6a' : '#8a7a90'); // terracotta / colorbond roofs
+      for (let k = 0; k < 6; k++) line(c, x - 6 + k * 3, base - 48 - k * 6, x + hw + 6 - k * 3, base - 48 - k * 6, shade(i % 2 ? '#a07a6a' : '#8a7a90', 0.85));
+      R(c, x, base - 46, hw, 46, '#c6c0b4'); R(c, x + 20, base - 34, 26, 18, '#9ab4c8'); R(c, x + 100, base - 34, 26, 18, '#9ab4c8');
+    }
+    // rotary clothesline (Hills Hoist): mast, four arms, sagging lines, a pegged sheet
+    const hx = 380; R(c, hx, 20, 3, h - 20, '#8a8e94');
+    for (const [dx, dy] of [[-90, 6], [90, 6], [-50, 12], [50, 12]]) line(c, hx + 1, 22, hx + 1 + dx, 22 + dy, '#8a8e94');
+    for (let k = 1; k <= 3; k++) { for (let x = -88 + k * 6; x <= 88 - k * 6; x += 2) P(c, hx + 1 + x, 24 + k * 3 + Math.round(Math.abs(x) / 30), '#a8acb2'); }
+    poly(c, [hx + 20, 30, hx + 62, 32, hx + 60, 66, hx + 22, 62], '#eef0f4'); poly(c, [hx + 22, 50, hx + 60, 54, hx + 60, 66, hx + 22, 62], '#d6dae2');
+  });
+  // fence: corrugated colourbond panels with capping and posts + shrubs in front (parallax ~0.32)
+  BG2.fence = makeTile(720, 130, (c, w, h) => {
+    const r = rng(77);
+    R(c, 0, 8, w, h - 8, '#7c8a78');
+    for (let x = 0; x < w; x += 6) { R(c, x, 10, 2, h, '#8e9c8a'); R(c, x + 2, 10, 1, h, '#a2b09e'); R(c, x + 4, 10, 1, h, '#66745f'); }
+    R(c, 0, 4, w, 7, '#6a7866'); R(c, 0, 4, w, 2, '#94a290');
+    for (let x = 0; x < w; x += 240) { R(c, x, 0, 8, h, '#5e6a5a'); R(c, x + 1, 0, 2, h, '#7e8a7a'); }
+    for (let i = 0; i < 9; i++) { // shrubs: lilly pilly / agapanthus clumps
+      const x = r() * w, y = 70 + r() * 30, s = 0.8 + r() * 0.7;
+      for (let k = 0; k < 8; k++) ell(c, x - 30 * s + k * 8 * s, y - (k % 3) * 8 * s, 14 * s, 12 * s, ['#3e7a3a', '#4a8a42', '#367034'][k % 3]);
+      for (let k = 0; k < 6; k++) P(c, x - 20 + r() * 40, y - 14 + r() * 16, '#6aa65a');
+      if (r() < 0.4) for (let k = 0; k < 4; k++) ell(c, x - 12 + k * 8, y - 24 - r() * 8, 3, 3, '#f0e6f6');
+      for (let k = 0; k < 6; k++) ell(c, x - 26 * s + k * 10 * s, y + 14 + (k % 2) * 4, 13 * s, 14 * s, ['#2f5a2c', '#376632'][k % 2]);
+    }
+  });
+}
+
+// ---------- live grass ----------
+// sway: wind (shared with atmospherics) + per-blade phase; push: bend away from the hero within ~22px
+function blade(c, x, y, h, lean, col, hi, t, wx, push) {
+  const sway = Math.sin(t / 37 + wx * 0.11) * (1 + ATM.wind * 0.08) + ATM.wind * 0.12;
+  const tip = x + lean + sway * h / 18 + push * h / 14;
+  const mx = x + (tip - x) * 0.45 + sway * 0.3;
+  line(c, x, y, mx, y - h * 0.5, col);
+  line(c, mx, y - h * 0.5, tip, y - h, col);
+  if (h > 24) { line(c, x + 1, y, mx + 1, y - h * 0.5, col); line(c, mx + 1, y - h * 0.5, tip, y - h, col); } // true-scale blades are 3-4mm wide
+  if (hi) P(c, Math.round(tip), Math.round(y - h), hi);
+}
+function grassPush(S, wx, y) {
+  const p = S && S.player; if (!p || p.dead) return 0;
+  const d = wx - p.x, dy = Math.abs(y - p.y);
+  if (Math.abs(d) > 22 || dy > 30) return 0;
+  return sign(d) * (1 - Math.abs(d) / 22) * 5;
+}
+function drawLawnLevel(c, L, cam, t) {
+  const cx = Math.round(cam.x), cy = Math.round(cam.y);
+  if (LY.sky) c.drawImage(BG2.sky, 0, 0); else R(c, 0, 0, W, H, '#202028');
+  const tile = (img, f, y, fy) => {
+    const off = Math.round(((cx * f) % img.width + img.width) % img.width), yy = Math.round(y - cy * (fy === undefined ? f : fy));
+    for (let x = -off; x < W; x += img.width) c.drawImage(img, x, yy);
+  };
+  if (LY.clouds) tile(BG.clouds, 0.04, 4, 0.03);
+  if (LY.far) bigTile(c, BG2.far, cx, cy, 0.1, 0.08, 62, 3.2, 1.6);
+  if (LY.mid) bigTile(c, BG2.fence, cx, cy, 0.32, 0.25, 150, 2.4, 0.8);
+  if (!LY.lawn) return;
+  // back lawn: soft band + two rows of live blades at parallax 0.6 and 0.8
+  const by = Math.round(118 - cy * 0.7);
+  R(c, 0, by, W, H, '#5a9a3e');
+  // mowing stripes (alternate light/dark passes), shadow along the fence base
+  { const off = cx * 0.7; for (let sx = -60 - (off % 60); sx < W + 60; sx += 60) if (((Math.floor((sx + off) / 60)) & 1) === 0) poly(c, [sx, by, sx + 30, by, sx + 44, by + 40, sx + 14, by + 40], '#64a646'); }
+  R(c, 0, by, W, 3, '#3e7a2e'); for (let x = 0; x < W; x += 2) if (hash(x + (cx >> 1)) > 0.5) P(c, x, by + 3, '#3e7a2e');
+  for (let y = by + 4; y < by + 10; y += 2) for (let x = (y >> 1) % 4; x < W; x += 4) P(c, x, y, '#4e8e38');
+  for (const [f, y0, n, cols] of [[0.6, by + 8, 3, ['#4e8e36', '#5a9c3e']], [0.8, by + 34, 5, ['#58a03c', '#66b046', '#4a8c32']]]) {
+    const off = cx * f;
+    for (let sx = -4 - (off % n); sx < W + 4; sx += n) {
+      const wx = Math.round(sx + off), hsh = hash(wx * 3 + f * 100);
+      if (hsh > 0.955) { // wildflowers & clover heads on thin stems, nodding in the wind
+        const fy = Math.round(y0 - cy * (f - 0.6) * 0.6), fh = 10 + hsh * 40 * f, fx = sx + Math.round(Math.sin(t / 37 + wx * 0.11) * 1.5), kind = (hsh * 1000 | 0) % 3;
+        line(c, sx, fy, fx, fy - fh, '#3e7a2e');
+        if (kind === 0) { R(c, fx - 2, fy - fh - 2, 5, 5, '#f4f0e0'); R(c, fx - 1, fy - fh - 1, 3, 3, '#f0c020'); P(c, fx, fy - fh - 3, '#fff'); P(c, fx, fy - fh + 3, '#fff'); }   // daisy
+        else if (kind === 1) { R(c, fx - 2, fy - fh - 2, 5, 4, '#e8e0f8'); R(c, fx - 1, fy - fh - 3, 3, 1, '#c8b8f0'); P(c, fx, fy - fh + 2, '#b8a8e0'); }                         // clover head
+        else { R(c, fx - 1, fy - fh - 1, 3, 3, '#f8d820'); P(c, fx - 2, fy - fh, '#e8b810'); P(c, fx + 2, fy - fh, '#e8b810'); P(c, fx, fy - fh - 2, '#e8b810'); P(c, fx, fy - fh + 2, '#e8b810'); }   // dandelion
+      }
+      blade(c, sx, Math.round(y0 - cy * (f - 0.6) * 0.6), (f > 0.7 ? 34 : 22) + hsh * 56 * f, (hsh - 0.5) * 10, cols[(hsh * cols.length) | 0], hsh > 0.93 ? '#d8f080' : null, t, wx, 0);
+    }
+  }
+  R(c, 0, Math.round(by + 34 - cy * 0.12), W, H, '#4a8c34');
+  // drains (hose nozzles) on the play plane
+  for (const d of L.drains) drawNozzle(c, d, cx, cy, t);
+  if (L.outlet) drawNozzle(c, L.outlet, cx, cy, t);
+}
+// ground: turf line with live blades, topsoil with roots/pebbles/worm burrows, mud in the gaps
+function drawLawnFloor(c, L, cam, t, S) {
+  const cx = Math.round(cam.x), cy = Math.round(cam.y);
+  for (let sx = 0; sx < W; sx += 2) {
+    const wx = sx + cx, g = groundAt(L, wx);
+    if (isNaN(g)) { // sodden mud gap
+      const y = GY - cy + 6, wob = Math.round(Math.sin((wx + t * 0.6) / 9) * 1.2);
+      R(c, sx, y + wob, 2, H, '#4a3420'); R(c, sx, y + wob, 2, 2, '#6a4c2e');
+      if (hash(wx >> 1) > 0.9) R(c, sx, y + 6 + ((hash(wx) * 30) | 0), 2, 2, '#38261a');
+      if (((wx + (t >> 3)) % 97) === 0) { ell(c, sx, y + wob - 1, 2, 1.5, '#7a5a38'); P(c, sx - 1, y + wob - 2, '#a08060'); }
+      continue;
+    }
+    const y = Math.round(g - cy), h1 = hash(wx >> 1), h2 = hash((wx >> 1) + 777);
+    R(c, sx, y, 2, 3, '#4e9a34'); R(c, sx, y + 3, 2, 2, '#3a7a2a');                 // turf mat
+    R(c, sx, y + 5, 2, 10, '#7a5636'); R(c, sx, y + 15, 2, H, '#5e4028');           // topsoil -> subsoil
+    if (h1 < 0.2) R(c, sx, y + 7 + ((h1 * 50) | 0), 2, 1, '#9a7450');                // sand grain
+    if (h1 > 0.82) R(c, sx, y + 17 + ((h1 * 400) | 0) % 18, 2, 2, h2 > 0.5 ? '#8a8478' : '#6a6458'); // pebble
+    if (h2 < 0.12) for (let k = 0; k < 6; k++) P(c, sx + (k % 2), y + 5 + k * 2, '#c8b49a'); // root hair
+    if (((wx / 2) | 0) % 140 === 0) { ell(c, sx + 6, y + 24, 6, 2.5, '#3a2618'); }   // worm burrow
+  }
+  // turf blades along the surface (bend away from the hero)
+  for (let sx = -2 - (cx % 3); sx < W + 2; sx += 3) {
+    const wx = sx + cx, g = groundAt(L, wx); if (isNaN(g)) continue;
+    const hsh = hash(wx * 7), y = Math.round(g - cy) + 1;
+    blade(c, sx, y, 8 + hsh * 16, (hsh - 0.5) * 3, hsh > 0.5 ? '#5aa83c' : '#4a9632', hsh > 0.96 ? '#e8f8a0' : null, t, wx, grassPush(S, wx, g));
+  }
+  // mud gap edges
+  for (const d of L.grates) {
+    const x0 = d.x0 - cx, x1 = d.x1 - cx, y = GY - cy;
+    if (x1 < 0 || x0 > W) continue;
+    R(c, x0, y + 4, 3, 8, '#3a2618'); R(c, x1 - 3, y + 4, 3, 8, '#3a2618');
+  }
+}
+// foreground: tall blades and clover in front of the action (parallax 1.35)
+function drawLawnFore(c, cam, t) {
+  if (!LY.fore) return;
+  const f = 1.35, off = cam.x * f, base = Math.round(H + 4 - cam.y * 0.2);
+  for (let sx = -10 - (off % 7); sx < W + 10; sx += 7) {
+    const wx = Math.round(sx + off), hsh = hash(wx * 13 + 5);
+    if (hsh < 0.55) continue;
+    const h = 18 + hsh * 40;
+    blade(c, sx, base, h, (hsh - 0.7) * 20, hsh > 0.8 ? '#1e4a18' : '#2a5a1e', null, t, wx, 0);
+    blade(c, sx + 1, base, h - 2, (hsh - 0.7) * 20, '#3a6e28', null, t, wx, 0);
+  }
+}
+// hose nozzle in place of a kerb drain: green hose coil end + brass fitting, glows when you can enter
+function drawNozzle(c, d, cx, cy, t) {
+  const x = Math.round(d.x - cx), y = Math.round(d.y - cy);
+  if (x < -60 || x > W + 60) return;
+  for (let k = 0; k < 40; k += 2) { const yy = y - 9 + Math.round(Math.sin(k / 12) * 2); R(c, x - 60 + k, yy, 2, 18, '#2f8a3a'); R(c, x - 60 + k, yy + 2, 2, 3, '#5ec266'); R(c, x - 60 + k, yy + 14, 2, 3, '#1e5e28'); }
+  R(c, x - 20, y - 12, 14, 24, '#c8a040'); R(c, x - 20, y - 12, 14, 3, '#f0d070'); R(c, x - 20, y + 9, 14, 3, '#8a6a20');
+  for (let k = 0; k < 3; k++) R(c, x - 18 + k * 5, y - 12, 1, 24, '#a07c2c');
+  ell(c, x - 4, y, 7, 12, '#a08030'); ell(c, x - 3, y, 5, 9, '#1a1410'); ell(c, x - 2, y + 1, 3, 6, '#2a3a2e');
+  if (d.near) { c.globalAlpha = 0.3 + 0.2 * Math.sin(t / 6); ell(c, x - 3, y, 8, 12, '#ffffa0'); c.globalAlpha = 1; text(c, 'UP', x - 3, y - 28, '#ffe040', 8, 'c'); }
+  if (!d.outletOnly && (t >> 4) % 6 === 0) P(c, x + 4, y + 8, '#a8dcff');
+}
+
+// ---------- zone 2 play objects ----------
+function drawLawnSolid(c, s, x, y, t, cy, L) {
+  const w = s.w, h = s.h;
+  if (s.z2 === 'clover') { // trifoliate clover pad on a stem; dips when stood on
+    const sag = Math.round(s.sag || 0), g0 = L ? groundAt(L, s.x + w / 2) : GY, gy = (g0 === g0 ? g0 : GY + 8) - cy;
+    line(c, x + w / 2, y + 3 + sag, x + w / 2 + Math.sin(t / 40 + s.x) * 1.5, gy, '#4a8a2c', 2);
+    for (let k = 0; k < 3; k++) {
+      const lx = x + w * (0.2 + k * 0.3), ly = y + 2 + sag + (k === 1 ? -1 : 1);
+      sh(c, lx, ly, w * 0.19, 3.4, (k - 1) * 0.25, '#4caa3a');
+      line(c, lx - w * 0.08, ly - 1, lx + w * 0.08, ly - 1, '#c8ecb0');      // pale chevron mark
+      P(c, Math.round(lx), ly + 1, '#2e7a24');
+    }
+    if (s.dew) { const q = s.squash > 0 ? s.squash : 0; ell(c, x + w / 2, y - 3 + sag + q / 3, 5 + q / 3, 4 - q / 3, '#9fd4f4'); ell(c, x + w / 2, y - 3 + sag + q / 3, 3.5 + q / 3, 2.6 - q / 4, '#c8ecff'); P(c, x + w / 2 - 2, y - 5 + sag, '#ffffff'); }
+    return true;
+  }
+  if (s.z2 === 'turf') { // floating lawn shelf: grassy top, soil body, hanging roots (hub lanes)
+    const th = 12 + (s.deep || 0);
+    R(c, x, y + 1, w, th, '#6a4a2e'); R(c, x, y + 1, w, 2, '#4e9a34'); R(c, x, y - 1, w, 2, '#5aae3e');
+    for (let k = 0; k < w; k += 2) {
+      const hh = hash(s.x + k);
+      if (hh > 0.62) P(c, x + k, y + 4 + ((hh * 50) | 0) % (th - 4), hh > 0.85 ? '#8a6a44' : '#54381f');
+      if (hh < 0.12) R(c, x + k, y + th + 1, 1, 2 + ((hh * 90) | 0) % 5, '#7a5a38');       // dangling root
+      if (hh > 0.3 && hh < 0.4) P(c, x + k, y + th, '#4a3018');
+    }
+    for (let k = 0; k < w; k += 3) { const hh = hash(s.x * 3 + k); blade(c, x + k, y + 1, 5 + hh * 9, (hh - 0.5) * 3, hh > 0.5 ? '#5aa83c' : '#4a9632', hh > 0.94 ? '#f4f0a0' : null, t, s.x + k, grassPush(null, s.x + k, 0)); }
+    return true;
+  }
+  if (s.z2 === 'hose') { // 18mm green garden hose lying on the lawn
+    const gy = y + 18;
+    for (let k = 0; k < w; k += 2) { const yy = y + Math.round(Math.sin((s.x + k) / 60) * 1.5); R(c, x + k, yy, 2, gy - yy, '#2f8a3a'); R(c, x + k, yy + 1, 2, 3, '#62c46a'); R(c, x + k, gy - 4, 2, 3, '#1e5e28'); if ((s.x + k) % 40 < 2) R(c, x + k, yy, 2, gy - yy, '#287a32'); }
+    return true;
+  }
+  if (s.z2 === 'paver') { // concrete stepping stone set into the lawn
+    R(c, x, y, w, h + 6, '#a8a49a'); R(c, x, y, w, 2, '#d0ccc2'); R(c, x, y + h + 2, w, 4, '#6a665c');
+    for (let k = 0; k < w; k += 3) { const hh = hash(s.x + k); if (hh > 0.7) P(c, x + k, y + 3 + ((hh * 40) | 0) % (h), '#8a867c'); if (hh < 0.1) P(c, x + k, y + 4, '#c0bcb2'); }
+    for (let k = 4; k < w; k += 14) blade(c, x + k - 2, y + 1, 3, -1, '#5aa83c', null, t, s.x + k, 0);
+    return true;
+  }
+  if (s.z2 === 'bowl') { // stainless dog bowl, water inside
+    R(c, x, y + 4, w, h - 4, '#a8b0b8'); R(c, x + 4, y + 8, w - 8, h - 14, '#c8d0d8'); R(c, x, y, w, 5, '#e0e6ec'); R(c, x, y + 4, w, 1, '#7a828a');
+    for (let k = 10; k < w - 10; k += 24) R(c, x + k, y + 10, 6, h - 18, '#dde4ea');
+    R(c, x + 8, y + 2, w - 16, 3, '#6aa8d8'); if ((t >> 4) % 2) R(c, x + 30 + ((t >> 3) % 60), y + 2, 6, 1, '#d8f0ff');
+    return true;
+  }
+  if (s.z2 === 'kibble') { // dog biscuits
+    for (let k = 0; k < Math.ceil(h / 12); k++) for (let q = 0; q < Math.ceil(w / 14); q++) { const kx = x + q * 13 + (k % 2) * 5, ky = y + h - 12 - k * 11; sh(c, kx + 7, ky + 6, 7, 6, 0.3, '#9a5a2a'); P(c, kx + 4, ky + 3, '#c88a50'); P(c, kx + 9, ky + 8, '#6a3a1a'); }
+    return true;
+  }
+  if (s.z2 === 'gnome') { // garden gnome piece: boot / belly / shoulders+beard / hat brim
+    const p = s.part;
+    if (p === 'boot') { R(c, x, y + 4, w, h - 4, '#3a2a1e'); R(c, x, y + 4, w, 3, '#5a4030'); R(c, x + w - 18, y, 18, 6, '#3a2a1e'); }
+    else if (p === 'belly') { R(c, x, y, w, h, '#2a5ab8'); R(c, x, y, w, 4, '#4a7ad8'); R(c, x, y + h / 2 - 2, w, 5, '#5a3a1a'); R(c, x + w / 2 - 3, y + h / 2 - 3, 6, 7, '#f0c040'); }
+    else { R(c, x, y, w, h, '#d03a2a'); R(c, x + 10, y + 6, w - 20, h - 6, '#f0f0ea'); for (let k = 0; k < w - 20; k += 4) R(c, x + 12 + k, y + 10, 1, h - 12, '#d0d0c8'); ell(c, x + w / 2, y + 8, 6, 5, '#f0b090'); }
+    R(c, x, y, w, 1, '#ffffff'); c.globalAlpha = 0.25; R(c, x + w - 4, y, 4, h, '#000'); c.globalAlpha = 1;
+    return true;
+  }
+  return false;
+}
+
+// mud (sunken, sodden) and snail slime strips on the floor
+function drawLawnStrips(c, L, cam, t) {
+  const cx = Math.round(cam.x), cy = Math.round(cam.y);
+  for (const m of L.muds || []) {
+    if (m.x1 - cx < 0 || m.x0 - cx > W) continue;
+    for (let x = m.x0; x < m.x1; x += 2) {
+      const g = groundAt(L, x); if (isNaN(g)) continue;
+      const sx = x - cx, y = Math.round(g - cy), wob = Math.round(Math.sin((x + t * 0.5) / 11));
+      R(c, sx, y - 2 + wob, 2, 20, '#5a3e24'); R(c, sx, y - 2 + wob, 2, 1, '#7e5a36');
+      if (hash(x) > 0.93) R(c, sx, y + 2 + ((hash(x * 3) * 8) | 0), 2, 1, '#3e2a18');
+      if (((x + (t >> 2)) % 131) === 0) { ell(c, sx, y - 3 + wob, 2.5, 2, '#7a5634'); P(c, sx - 1, y - 4 + wob, '#b08a60'); }
+    }
+  }
+  for (const m of L.slime || []) {
+    if (m.x1 - cx < 0 || m.x0 - cx > W) continue;
+    for (let x = m.x0; x < m.x1; x += 2) {
+      const g = groundAt(L, x); if (isNaN(g)) continue;
+      const sx = x - cx, y = Math.round(g - cy);
+      c.globalAlpha = 0.75; R(c, sx, y - 1, 2, 2, '#d8e4ec'); c.globalAlpha = 1;
+      const k = (x * 3 + (t >> 1)) % 60;
+      if (k < 2) P(c, sx, y - 1, ['#ff9ad8', '#9adcff', '#ffffff'][(x >> 3) % 3]);
+    }
+  }
+}
+// pop-up sprinkler: head flush with lawn, warning burble, then a water column that carries you up
+function sprinklerOn(s, t) { return ((t + s.phase) % s.period) < s.on; }
+function drawSprinkler(c, s, cam, t) {
+  const x = Math.round(s.x - cam.x), y = Math.round(s.y - cam.y);
+  if (x < -30 || x > W + 30) return;
+  const ph = (t + s.phase) % s.period, on = ph < s.on, warn = ph > s.period - 40;
+  const up = on ? 6 : 0;
+  R(c, x - 6, y - 3 - up, 12, 4 + up, '#2a2a30'); R(c, x - 6, y - 3 - up, 12, 1, '#5a5a66'); R(c, x - 2, y - 5 - up, 4, 2, '#8a8a96');
+  if (warn && (t >> 2) % 2) { P(c, x - 2, y - 7, '#c8ecff'); P(c, x + 2, y - 8, '#ffffff'); }
+  if (on) {
+    const k = Math.min(1, ph / 10), top = y - 6 - s.jet * k;
+    c.globalAlpha = 0.45; R(c, x - 4, top, 8, y - 6 - top, '#8ccaf4'); c.globalAlpha = 0.8; R(c, x - 1, top, 2, y - 6 - top, '#e8f8ff'); c.globalAlpha = 1;
+    for (let i = 0; i < 6; i++) { const yy = top + ((t * 3 + i * 23) % Math.max(1, (y - 6 - top))); P(c, x - 3 + (i % 3) * 3, Math.round(yy), '#ffffff'); }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI + Math.sin(t / 7 + i) * 0.2; P(c, Math.round(x + Math.cos(a) * 9 * (1 + (t + i * 5) % 9 / 9)), Math.round(top - Math.sin(a) * 6 + ((t + i * 5) % 9)), '#c8ecff'); }
+  }
+}

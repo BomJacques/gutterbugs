@@ -1,0 +1,60 @@
+{
+ "cell": [
+  64,
+  44
+ ],
+ "clips": {
+  "ant": {
+   "row": 0,
+   "frames": 4
+  },
+  "termite": {
+   "row": 1,
+   "frames": 4
+  },
+  "fly": {
+   "row": 2,
+   "frames": 3
+  },
+  "roach": {
+   "row": 3,
+   "frames": 4
+  },
+  "tick": {
+   "row": 4,
+   "frames": 2
+  },
+  "wasp": {
+   "row": 5,
+   "frames": 3
+  },
+  "drain-termite": {
+   "row": 6,
+   "frames": 2
+  },
+  "drain-ant": {
+   "row": 7,
+   "frames": 2
+  },
+  "drain-fly": {
+   "row": 8,
+   "frames": 2
+  },
+  "drain-tick": {
+   "row": 9,
+   "frames": 2
+  },
+  "drain-roach": {
+   "row": 10,
+   "frames": 2
+  },
+  "aphid": {
+   "row": 11,
+   "frames": 8
+  },
+  "ladybeetle": {
+   "row": 12,
+   "frames": 2
+  }
+ }
+}

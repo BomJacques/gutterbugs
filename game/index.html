@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gutterbugs">
+<title>Gutterbugs</title>
+<meta name="claude:search" content="Gutterbugs is a side-scrolling pixel-art platformer where you play one of four bugs racing along a street gutter. Collect aphids, enter kerb drains for pseudo-3D tunnel runs, free hypnotised insects and fight a giant mutant rat boss. Retro 16-bit style in the spirit of classic mascot platformers, with chiptune music and keyboard or gamepad controls.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0b0910; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: #000; }
+  #hint { position: fixed; bottom: 6px; left: 0; right: 0; text-align: center; color: #6d6680;
+          font: 10px "Press Start 2P", monospace; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hint">Arrows/WASD move · Z/Space jump · X/J attack · Up enter drain · Down roll · Enter pause · ` dev mode</div>
+<script src="js/core.js?v=56"></script>
+<script src="js/audio.js?v=56"></script>
+<script src="js/sprites.js?v=56"></script>
+<script src="js/heroes.js?v=56"></script>
+<script src="js/atmos.js?v=56"></script>
+<script src="js/world.js?v=56"></script>
+<script src="js/leveledits.js?v=56"></script>
+<script src="js/levels.js?v=56"></script>
+<script src="js/zone2.js?v=56"></script>
+<script src="js/levelgen.js?v=56"></script>
+<script src="js/player.js?v=56"></script>
+<script src="js/enemies.js?v=56"></script>
+<script src="js/lawn.js?v=56"></script>
+<script src="js/lawnfoes.js?v=56"></script>
+<script src="js/drain.js?v=56"></script>
+<script src="js/boss.js?v=56"></script>
+<script src="js/bigblue.js?v=56"></script>
+<script src="js/scenes.js?v=56"></script>
+<script src="js/hub.js?v=56"></script>
+<script src="js/mite.js?v=56"></script>
+<script src="js/zoom.js?v=56"></script>
+<script src="js/bacteria.js?v=56"></script>
+<script src="js/dev.js?v=56"></script>
+<script src="js/editor.js?v=56"></script>
+<script src="js/main.js?v=56"></script>
+<script src="js/touch.js?v=56"></script>
+</body>
+</html>

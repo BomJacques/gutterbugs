@@ -1,0 +1,93 @@
+'use strict';
+// ===== on-screen touch controls (iPad / phones) =====
+// Shown automatically on touch devices. Force on with ?touch=1, force off with ?touch=0.
+// Feeds the same Input.keys the keyboard uses, so every scene works unchanged.
+(function () {
+  const qs = new URLSearchParams(location.search), force = qs.get('touch');
+  const isTouch = force === '1' || (force !== '0' && navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
+  if (!isTouch) return;
+
+  document.documentElement.classList.add('touch');
+  const css = document.createElement('style');
+  css.textContent = `
+    html.touch, html.touch body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+    html.touch #hint { display: none; }
+    @media (orientation: portrait) { html.touch body { align-items: flex-start; } }
+    #tc { position: fixed; inset: 0; pointer-events: none; z-index: 20; --u: clamp(60px, 11vmin, 104px);
+          font-family: "Press Start 2P", monospace; color: #fff; }
+    #tc .c { position: absolute; pointer-events: auto; touch-action: none; box-sizing: border-box;
+             background: rgba(20,16,32,.55); border: 2px solid rgba(255,255,255,.45); border-radius: 50%;
+             display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * .26);
+             text-shadow: 0 2px 0 #000; transition: background .05s; }
+    #tc .c.on { background: rgba(255,208,64,.7); border-color: #fff; }
+    #tc .sq { border-radius: 14px; font-size: calc(var(--u) * .18); }
+    #tc #pad { left: max(14px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: calc(var(--u) * 2.9); height: calc(var(--u) * 2.9); border-radius: 50%; }
+    #tc #pad i { position: absolute; font-style: normal; font-size: calc(var(--u) * .4); opacity: .55; text-shadow: 0 2px 0 #000; }
+    #tc #pad i.on { opacity: 1; color: #ffd040; }
+    #tc #pad .u { left: 50%; top: 7%; transform: translateX(-50%); } #tc #pad .d { left: 50%; bottom: 7%; transform: translateX(-50%); }
+    #tc #pad .l { top: 50%; left: 9%; transform: translateY(-50%); } #tc #pad .r { top: 50%; right: 9%; transform: translateY(-50%); }
+    #tc #bj { right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: calc(var(--u) * 1.45); height: calc(var(--u) * 1.45); }
+    #tc #ba { right: calc(max(18px, env(safe-area-inset-right)) + var(--u) * 1.6); bottom: calc(max(18px, env(safe-area-inset-bottom)) + var(--u) * .5); width: calc(var(--u) * 1.25); height: calc(var(--u) * 1.25); }
+    #tc #bs { right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: calc(var(--u) * .85); height: calc(var(--u) * .62); }
+    #tc #menu { position: absolute; left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: none; gap: 8px; pointer-events: none; }
+    #tc #menu .c { position: static; width: auto; min-width: calc(var(--u) * 1.15); padding: 0 10px; height: calc(var(--u) * .62); }
+    #tc.title #menu { display: flex; }
+    @media (orientation: portrait) {
+      #tc #bs { top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); }
+      #tc #menu { top: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--u) * 3.4); }
+    }
+  `;
+  document.head.appendChild(css);
+
+  const root = document.createElement('div'); root.id = 'tc';
+  root.innerHTML =
+    '<div id="pad" class="c"><i class="u">▲</i><i class="d">▼</i><i class="l">◀</i><i class="r">▶</i></div>' +
+    '<div id="ba" class="c" data-k="KeyX">ATK</div><div id="bj" class="c" data-k="KeyZ">JUMP</div>' +
+    '<div id="bs" class="c sq" data-k="Enter">PAUSE</div>' +
+    '<div id="menu"><div class="c sq" data-k="KeyN" data-t="1">NEW</div><div class="c sq" data-k="KeyH" data-t="1">HUB</div>' +
+    '<div class="c sq" data-k="KeyR" data-t="1">SEED</div><div class="c sq" data-k="KeyC" data-t="1">CLASSIC</div></div>';
+  document.body.appendChild(root);
+
+  const unlock = () => { if (window.AU) AU.unlock(); };
+  const setKey = (code, on) => {
+    if (on) { if (!Input.keys[code]) Input.tapped[code] = true; Input.keys[code] = true; }
+    else Input.keys[code] = false;
+  };
+
+  // ---- action buttons (multi-touch safe: each pointer owns its button) ----
+  root.querySelectorAll('[data-k]').forEach(el => {
+    const code = el.dataset.k;
+    const down = e => { e.preventDefault(); unlock(); try { el.setPointerCapture(e.pointerId); } catch (_) { } el.classList.add('on'); setKey(code, true); };
+    const up = e => { e.preventDefault(); unlock(); el.classList.remove('on'); setKey(code, false); };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', () => { el.classList.remove('on'); setKey(code, false); });
+  });
+
+  // ---- d-pad: one touch, slide between directions, diagonals allowed ----
+  const pad = root.querySelector('#pad'), arrows = { left: pad.querySelector('.l'), right: pad.querySelector('.r'), up: pad.querySelector('.u'), down: pad.querySelector('.d') };
+  const DIR = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
+  let padPtr = null;
+  const padSet = (e) => {
+    const r = pad.getBoundingClientRect(), half = r.width / 2;
+    const dx = (e.clientX - (r.left + half)) / half, dy = (e.clientY - (r.top + half)) / half;
+    const on = { left: dx < -0.28, right: dx > 0.28, up: dy < -0.32, down: dy > 0.32 };
+    for (const d in DIR) { setKey(DIR[d], on[d]); arrows[d].classList.toggle('on', on[d]); }
+  };
+  const padClear = () => { padPtr = null; pad.classList.remove('on'); for (const d in DIR) { setKey(DIR[d], false); arrows[d].classList.remove('on'); } };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); unlock(); if (padPtr !== null) return; padPtr = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (_) { } pad.classList.add('on'); padSet(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === padPtr) { e.preventDefault(); padSet(e); } });
+  pad.addEventListener('pointerup', e => { if (e.pointerId === padPtr) { unlock(); padClear(); } });
+  pad.addEventListener('pointercancel', e => { if (e.pointerId === padPtr) padClear(); });
+  pad.addEventListener('lostpointercapture', e => { if (e.pointerId === padPtr) padClear(); });
+
+  // ---- stop the page scrolling, zooming or showing menus ----
+  addEventListener('contextmenu', e => e.preventDefault());
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => addEventListener(t, e => e.preventDefault()));
+  document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  addEventListener('blur', padClear);
+
+  // ---- title-screen extras (new game, hub mode, seed, classic) only on the title ----
+  setInterval(() => { root.classList.toggle('title', (typeof G !== 'undefined' && G.scene instanceof TitleScene)); }, 150);
+})();
