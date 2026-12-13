@@ -142,42 +142,22 @@ class Ratticus {
     R(c, mx, GY - 100 - cy, 170, 6, '#8a8a90');
     for (let i = 0; i < 8; i++) R(c, mx + 8 + i * 20, GY - 92 - cy, 3, 12, '#1a1a1e');
     const flick = this.inv > 0 && (t >> 1) % 2;
-    const hx = Math.round(this.hx - cx), hy = Math.round(this.hy - cy - this.headUp);
-    // body: huge, stretching back into the drain mouth
-    const body = flick ? '#ffffff' : '#6e625a', bodyD = flick ? '#e0e0e0' : '#544a44', bodyL = flick ? '#ffffff' : '#8a7e74';
-    ell(c, hx + 120, GY - cy - 46, 104, 52, '#1a1210');
-    ell(c, hx + 120, GY - cy - 46, 102, 50, body);
-    for (let i = 0; i < 26; i++) line(c, hx + 40 + i * 7, GY - cy - 90 + (i % 3) * 3, hx + 44 + i * 7, GY - cy - 82 + (i % 3) * 3, bodyD);
-    ell(c, hx + 110, GY - cy - 74, 70, 12, bodyL);
-    // forepaw (pink, giant)
-    const pawx = this.paw ? null : hx + 6;
-    if (pawx !== null) { ell(c, pawx, GY - cy - 4, 14, 6, '#d88a8a'); for (let i = 0; i < 4; i++) line(c, pawx - 12 + i * 6, GY - cy - 2, pawx - 16 + i * 6, GY - cy + 2, '#f4e0d0', 2); }
-    // neck
-    ell(c, hx + 34, hy - 26, 34, 26, body);
-    // head
-    ell(c, hx, hy - 20, 31, 21, '#1a1210');
-    ell(c, hx, hy - 20, 30, 20, body);
-    poly(c, [hx - 20, hy - 34, hx - 52, hy - 10, hx - 48, hy - 4, hx - 10, hy - 4], body);
-    ell(c, hx - 6, hy - 30, 18, 6, bodyL);
-    // nose + whiskers
-    ell(c, hx - 50, hy - 9, 4, 3, '#e87a8a');
-    for (let k = -1; k <= 1; k++) { line(c, hx - 44, hy - 10, hx - 70, hy - 14 + k * 6, '#e8e0d8'); }
-    // incisors + mouth
-    R(c, hx - 44, hy - 4, 3, 5 + this.mouth * 3, '#f0d040'); R(c, hx - 41, hy - 4, 3, 5 + this.mouth * 3, '#e0c030');
-    if (this.mouth) ell(c, hx - 34, hy - 2, 8, 4, '#3a0a10');
-    // ear
-    ell(c, hx + 16, hy - 40, 12, 12, '#1a1210'); ell(c, hx + 16, hy - 40, 11, 11, body); ell(c, hx + 16, hy - 39, 7, 7, '#e09aa0');
+    const hx = Math.round(this.hx - cx), hy = Math.round(this.hy - cy - this.headUp), gy = GY - cy;
+    const pick = o => flick ? BossArt.fl(o.cv) : o.cv, put = (o, x, y) => c.drawImage(pick(o), Math.round(x - o.ax), Math.round(y - o.ay));
+    put(BossArt.ratBody(), hx + 120, gy - 46);
+    if (!this.paw) put(BossArt.ratPaw(), hx + 6, gy - 2);                                  // forepaw resting on the ground
+    put(BossArt.ratHead(this.mouth ? 1 : 0), hx, hy);
+    for (let k = -1; k <= 1; k++) line(c, hx - 44, hy - 10, hx - 70, hy - 14 + k * 6 + Math.round(Math.sin(t / 9 + k * 2) * 1.5), '#e8e0d8');   // twitching whiskers
     // eye (hypnotised glow, or normal when freed)
     const eyeCol = this.state === 'defeat' && this.st > 80 ? '#1a0a0a' : (this.eyeFlash > 0 && (t >> 1) % 2 ? '#ff2020' : GLOW);
-    ell(c, hx - 16, hy - 24, 5, 5, '#1a0a0a'); ell(c, hx - 16, hy - 24, 4, 4, eyeCol); P(c, hx - 18, hy - 26, '#ffffff');
-    // mind-helmet (weak spot)
+    ell(c, hx - 16, hy - 24, 4.5, 4.5, eyeCol); P(c, hx - 18, hy - 26, '#ffffff'); if (this.state !== 'defeat') { c.globalAlpha = 0.25; ell(c, hx - 16, hy - 24, 8, 8, eyeCol); c.globalAlpha = 1; }
+    // mind-helmet (weak spot): glows while the boss is open
     if (!(this.state === 'defeat' && this.st > 40)) {
-      const hc = flick ? '#ffffff' : '#8a96a8';
-      ell(c, hx - 2, hy - 38, 21, 9, '#2a2a34'); ell(c, hx - 2, hy - 38, 20, 8, hc); ell(c, hx - 6, hy - 41, 12, 3, '#c8d0dc');
-      R(c, hx - 18, hy - 34, 32, 3, '#5a6070');
+      put(BossArt.ratHelmet(), hx - 2, hy - 38);
       line(c, hx - 6, hy - 46, hx - 14, hy - 62, '#5a6070', 2);
       const bl = (t >> 3) % 2 ? '#e070ff' : '#7a3aa0';
       ell(c, hx - 15, hy - 64, 4, 4, bl); P(c, hx - 16, hy - 65, '#ffffff');
+      if (this.isOpen() && (t >> 2) % 2) { c.globalAlpha = 0.45; ell(c, hx - 2, hy - 38, 26, 14, '#ffe060'); c.globalAlpha = 1; }
     }
     // dazed stars
     if (this.state === 'lunge' && this.sub === 2) for (let i = 0; i < 3; i++) { const a = t / 10 + i * 2.1; text(c, '*', hx + Math.cos(a) * 22, hy - 64 + Math.sin(a) * 5, '#ffe040', 8, 'c'); }
@@ -185,9 +165,9 @@ class Ratticus {
     if (this.paw) {
       const px = this.paw.x - cx, py = this.paw.y - cy;
       if (!this.paw.hit) { c.globalAlpha = 0.4; ell(c, px, GY - cy + 2, 24, 4, '#000'); c.globalAlpha = 1; }
-      R(c, px - 14, py - 200, 28, 180, body); R(c, px - 14, py - 200, 4, 180, bodyL);
-      ell(c, px, py - 12, 22, 12, '#d88a8a');
-      for (let i = 0; i < 5; i++) line(c, px - 18 + i * 9, py - 4, px - 20 + i * 9, py + 3, '#f4e0d0', 2);
+      R(c, px - 14, py - 200, 28, 180, '#6e625a'); R(c, px - 14, py - 200, 5, 180, '#8e8278'); R(c, px + 8, py - 200, 6, 180, '#4a3f39');
+      for (let q = 0; q < 14; q++) line(c, px - 12 + (q * 5) % 24, py - 190 + q * 12, px - 9 + (q * 5) % 24, py - 184 + q * 12, q % 2 ? '#4a3f39' : '#8e8278');
+      const sp = BossArt.ratSlamPaw(); c.drawImage(flick ? BossArt.fl(sp.cv) : sp.cv, Math.round(px - sp.ax), Math.round(py - 12 - sp.ay));
     }
     for (const b of this.blobs) { ell(c, b.x - cx, b.y - cy, 5, 4, '#4a5a1a'); ell(c, b.x - cx - 1, b.y - cy - 1, 3, 2, '#9aaa4a'); }
     for (const s of this.sludge) { c.globalAlpha = Math.min(1, s.life / 30); ell(c, s.x - cx, GY - cy, 13, 3, '#5a6a2a'); ell(c, s.x - cx - 3, GY - cy - 1, 5, 1, '#9aaa4a'); c.globalAlpha = 1; }

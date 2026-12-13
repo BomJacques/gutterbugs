@@ -69,6 +69,7 @@ class LevelScene {
     if (Input.hit('start') && !this.player.dead) { this.paused = !this.paused; sfx('select'); }
     if (this.paused) return;
     const P_ = this.player, L = this.L;
+    if (L.zone === 2 && this.t < 150 && this.t % 3 === 1) warmGrass(this);   // pre-build grass sprites during the title card so scrolling never hitches
     this.t++; G.frame++;
     if (this.card > 0) { this.card--; P_.frozen = this.card > 70; }
     else P_.frozen = !!this.entering;
@@ -261,6 +262,7 @@ class LevelScene {
   drainDeath() { this.loseLife(); }
   draw(c) {
     const t = this.t, L = this.L;
+    BLADE_BUDGET = 40;
     Sky.setAct(this instanceof HubScene ? Object.keys(G.cleared || {}).filter(k => G.cleared[k]).length : this.actI);   // the hub's day advances as you clear acts
     const sh = this.shake > 0 ? { x: (Math.random() - 0.5) * 4, y: (Math.random() - 0.5) * 4 } : { x: 0, y: 0 };
     const cam = { x: Math.round(this.cam.x + sh.x), y: Math.round(this.cam.y + sh.y - (this.cam.dip || 0)) };

@@ -25,3 +25,9 @@ e. Post-processing and art polish (done): `render/post.js` has a cheap bloom (qu
 f. Gameplay and audio (done): two new songs (`bacteria`, slow and watery; `neutro`, fast and galloping, for the Neutrophil). Bacteria colony moves: with the slime shield up the colony wraps into a spinning ring around the leader; with 3+ cells, Pilus with no strand in reach is a COLONY DASH (brief invulnerability, 100 frame cooldown, double damage against the dazed Neutrophil). Zone-clear text updated.
 
 After each milestone: run it, take 3 screenshots per level, critique them against the art direction, fix, then review.
+
+## Bosses (post-milestone)
+- Damage: every attack counts. `bossCheckAttack` in `enemies/boss.js`: hits on the body are chip damage (0.12), the weak spot takes 0.5 while the boss is open (`isOpen()`: dazed, or tongue out), stomps are still a full 1. Against an invulnerable spam bot, fights take roughly 22-63s normal, 25-35s with high strikes.
+- Boss moves: while a boss fight is live, UP + ATTACK is a high strike per hero (Skitter lobs a web, Boomer a tall spray jet, Scythe a leaping uppercut, Whiff a lobbed stink cloud). A BOSS BATTLE banner says so when the arena locks.
+- Art: `enemies/bossart.js` bakes Ratticus and Big Blue parts (heads with open and closed mouths, bodies, paws, helmet, collar) once with `bake()`; the weak spot glows gold while it is hittable.
+- Grass sprites are built from pixel buffers (`bladeSprite`), packed into atlas pages, and the lawn pre-builds them during the title card (`warmGrass`).

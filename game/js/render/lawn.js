@@ -52,14 +52,19 @@ function bakeLawnBG() {
 // curved path: dark root, lit left edge (the key light is upper-left), shaded right edge, bright tip.
 //   style 0 = fine hair, 1 = lawn blade, 2 = broad blade, 3 = seed stalk, 4 = dry straw blade
 const BLADE_CACHE = new Map(), RAMPS = {};
+let BLADE_BUDGET = 40;   // sprites any one frame may build before it borrows a close-enough cached bend instead (reset each frame by the scene)
 function grassRamp(col) { return RAMPS[col] || (RAMPS[col] = { dk: shade(col, 0.58), md: col, lt: shade(col, 1.3), tip: shade(col, 1.6) }); }
+let _scr = null;
+function bladeScratch() { if (!_scr) { const cv = document.createElement('canvas'); cv.width = 96; cv.height = 192; _scr = { cv, g: cv.getContext('2d', { willReadFrequently: true }) }; } return _scr; }
+const PACK = {};   // '#rrggbb' -> packed little-endian RGBA word
+function packCol(hex) { return PACK[hex] || (PACK[hex] = (() => { const [r, g, b] = hexRGB(hex); return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0; })()); }
 function bladeSprite(h, dx, col, hi, st) {
   const key = st + '|' + h + '|' + dx + '|' + col + '|' + (hi || ''), hit = BLADE_CACHE.get(key); if (hit) return hit;
   const R4 = grassRamp(col), wmax = st === 2 ? 4 : st === 1 ? 3 : 2, pad = wmax + (st === 3 ? 4 : 1);
   const xmin = Math.min(0, dx) - pad, xmax = Math.max(0, dx) + pad, sw = xmax - xmin + 1, sh = h + 4, ox = -xmin, oy = h + 2;
-  const al = atlasAlloc(sw, sh), g = al.g; g.save(); g.translate(al.x, al.y);
+  const al = atlasAlloc(sw, sh), SC = bladeScratch(), img = SC.g.createImageData(sw, sh), buf = new Uint32Array(img.data.buffer);   // pixels go into a buffer, then one copy: no per-pixel canvas calls, and the atlas never takes a readback
   const cxc = 2 * Math.round(dx * 0.45) - dx / 2, steps = Math.max(6, h * 2);
-  const pix = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+  const pix = (x, y, c) => { if (x >= 0 && y >= 0 && x < sw && y < sh) buf[y * sw + x] = packCol(c); };
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, cx = Math.round(2 * (1 - t) * t * cxc + t * t * dx) + ox, y = Math.round(oy - t * h);
     if (st === 3) { pix(cx, y, t < 0.2 ? R4.dk : t < 0.75 ? R4.md : '#b8a860'); continue; }   // seed stalk: green stem turning straw
@@ -74,14 +79,15 @@ function bladeSprite(h, dx, col, hi, st) {
   }
   if (st === 3) { const tx = Math.round(dx) + ox, ty = oy - h; for (const [a, b, c] of [[0, 0, '#e0d490'], [-1, 1, '#c8b868'], [1, 1, '#d8c878'], [0, 2, '#c8b868'], [-1, 3, '#a89848'], [1, 3, '#b8a858'], [0, -1, '#f0e8b0']]) pix(tx + a, ty + b, c); }
   else if (hi) pix(Math.round(dx) + ox, oy - h, hi);
-  g.restore();
+  SC.g.putImageData(img, 0, 0); al.g.drawImage(SC.cv, 0, 0, sw, sh, al.x, al.y, sw, sh);
+  // the 1px outline pass of bake() is not used here: blades are drawn without outlines, as before
   const o = { cv: al.cv, sx: al.x, sy: al.y, sw, sh, ox, oy }; BLADE_CACHE.set(key, o); return o;
 }
 // All blade sprites live in a few shared 1024x1024 atlas pages (shelf-packed) instead of one canvas each: creating a sprite is then
 // just some pixels drawn, with no canvas allocation, and the memory is bounded (4 pages = 16MB). When full, everything restarts.
 const ATLAS = { pages: [], cur: -1, x: 0, y: 0, rowH: 0 };
 function atlasNewPage() {
-  if (ATLAS.pages.length >= 6) { ATLAS.cur = 0; for (const p of ATLAS.pages) p.g.clearRect(0, 0, 1024, 1024); BLADE_CACHE.clear(); }
+  if (ATLAS.pages.length >= 8) { ATLAS.cur = 0; for (const p of ATLAS.pages) p.g.clearRect(0, 0, 1024, 1024); BLADE_CACHE.clear(); }
   else { const cv = document.createElement('canvas'); cv.width = cv.height = 1024; ATLAS.pages.push({ cv, g: cv.getContext('2d') }); ATLAS.cur = ATLAS.pages.length - 1; }
   ATLAS.x = ATLAS.y = ATLAS.rowH = 0;
 }
@@ -103,7 +109,12 @@ function blade(c, x, y, h, lean, col, hi, t, wx, push, fine) {
   // quantise so the sprite set stays small: tall blades use coarser heights and bend in 2px steps
   const q = h < 16 ? 2 : h < 32 ? 4 : 8, hh = Math.max(4, (Math.round(h / q) * q) | 0);
   let dx = clamp(Math.round(lean + sway * hh / 18 + push * hh / 14), -14, 14); if (hh > 24 && !fine) dx = (dx >> 1) << 1;   // fine = foreground blades: 1px steps, so nothing visibly pops
-  const s = bladeSprite(hh, dx, col, hi, st === 4 ? 1 : st);
+  const sty = st === 4 ? 1 : st; let s = BLADE_CACHE.get(sty + '|' + hh + '|' + dx + '|' + col + '|' + (hi || ''));
+  if (!s) {                                                    // not built yet: build, unless this frame already built a lot, then borrow a neighbour bend
+    if (BLADE_BUDGET > 0) { BLADE_BUDGET--; s = bladeSprite(hh, dx, col, hi, sty); }
+    else for (const d of [1, -1, 2, -2, 3, -3]) { s = BLADE_CACHE.get(sty + '|' + hh + '|' + (dx + d) + '|' + col + '|' + (hi || '')); if (s) break; }
+    if (!s) s = bladeSprite(hh, dx, col, hi, sty);
+  }
   c.drawImage(s.cv, s.sx, s.sy, s.sw, s.sh, Math.round(x) - s.ox, Math.round(y) - s.oy, s.sw, s.sh);
 }
 // Blades under the hero bend away and spring back: each column keeps its own eased value, so a walking hero never makes a blade
@@ -327,4 +338,15 @@ function drawSprinkler(c, s, cam, t) {
     for (let i = 0; i < 6; i++) { const yy = top + ((t * 3 + i * 23) % Math.max(1, jh)); P(c, x - 3 + (i % 3) * 3 + shiftAt(1 - (yy - top) / Math.max(1, jh)), Math.round(yy), '#ffffff'); }
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI + Math.sin(t / 7 + i) * 0.2; P(c, Math.round(x + shiftAt(1) + Math.cos(a) * 9 * (1 + (t + i * 5) % 9 / 9) + lean * 0.4 * ((t + i * 5) % 9) / 9), Math.round(top - Math.sin(a) * 6 + ((t + i * 5) % 9)), '#c8ecff'); }
   }
+}
+
+// Draws the lawn layers off-screen at a series of camera positions ahead of the hero, with an unlimited sprite budget, so the blade
+// sprites already exist when the camera gets there. Called a few dozen times in a level's first 150 frames.
+let _warm = null;
+function warmGrass(S) {
+  if (!_warm) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; _warm = cv.getContext('2d'); }
+  const step = (S.t / 3) | 0, cx = clamp(S.cam.x + step * 70 - 140, 0, Math.max(0, S.L.len - W)), cam = { x: cx, y: S.cam.y };
+  const old = BLADE_BUDGET; BLADE_BUDGET = 1e9;
+  for (const ph of [0, 11, 23]) { drawLawnLevel(_warm, S.L, cam, S.t + ph); drawLawnFloor(_warm, S.L, cam, S.t + ph, S); drawLawnFore(_warm, cam, S.t + ph); }
+  BLADE_BUDGET = old;
 }

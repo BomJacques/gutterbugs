@@ -101,21 +101,9 @@ class BigBlue {
     c.globalAlpha = 0.15; R(c, A.x0 + 120 + Math.sin(t / 90) * 60 - cx, GY - 4 - cy, 180, 6, '#000'); c.globalAlpha = 1;
     const flick = this.inv > 0 && (t >> 1) % 2;
     const hx = Math.round(this.hx - cx), hy = Math.round(this.hy - cy - this.headUp), gy = GY - cy;
-    const sk = flick ? '#ffffff' : '#9a8a70', band = flick ? '#e0e0e0' : '#4a3a2a', belly = flick ? '#ffffff' : '#c8b898';
-    // body stretching off to the right, dark bands across the back
-    ell(c, hx + 150, gy - 34, 130, 36, '#1a140e'); ell(c, hx + 150, gy - 34, 128, 34, sk);
-    for (let i = 0; i < 7; i++) { const bx = hx + 60 + i * 30; poly(c, [bx, gy - 66, bx + 14, gy - 66, bx + 18, gy - 8, bx + 4, gy - 8], band); }
-    ell(c, hx + 140, gy - 6, 110, 6, belly);
-    for (let i = 0; i < 40; i++) { const sx = hx + 30 + (i * 37) % 240, sy = gy - 60 + (i * 13) % 50; P(c, sx, sy, shade(sk, 0.8)); }
-    // forelegs (short, stubby - real blue-tongues have tiny legs)
-    for (const lx of [hx + 40, hx + 90]) { R(c, lx, gy - 16, 10, 14, sk); for (let k = 0; k < 4; k++) line(c, lx - 2 + k * 4, gy - 2, lx - 4 + k * 4, gy + 1, band); }
-    // head: broad triangular
-    ell(c, hx, hy - 22, 40, 24, '#1a140e'); ell(c, hx, hy - 22, 39, 23, sk);
-    poly(c, [hx - 30, hy - 36, hx - 64, hy - 14, hx - 60, hy - 2, hx - 20, hy - 2], sk);
-    ell(c, hx - 8, hy - 36, 22, 6, shade(sk, 1.15));
-    line(c, hx - 10, hy - 24, hx + 20, hy - 26, band, 2);                       // dark eye stripe
-    // mouth + tongue
-    if (this.mouth) { poly(c, [hx - 62, hy - 8, hx - 20, hy - 10, hx - 24, hy + 2, hx - 60, hy - 2], '#e88aa0'); line(c, hx - 60, hy - 4, hx - 24, hy - 4, '#b04a6a'); }
+    const sk = '#9a8a70', band = '#4a3a2a', pick = o => flick ? BossArt.fl(o.cv) : o.cv, put = (o, x, y) => c.drawImage(pick(o), Math.round(x - o.ax), Math.round(y - o.ay));
+    put(BossArt.blueBody(), hx, gy);
+    put(BossArt.blueHead(this.mouth ? 1 : 0), hx, hy);
     if (this.tongue > 0) {
       const tx = hx - 58, tl = Math.round(this.tongue), ty = gy - 4;
       for (let k = 0; k < tl; k += 2) { const yy = Math.round(lerp(hy - 6, ty, Math.min(1, k / 30))); R(c, tx - k, yy, 2, 5, '#2a3ac0'); R(c, tx - k, yy, 2, 1, '#5a7aff'); }
@@ -125,12 +113,12 @@ class BigBlue {
     // eye (hypnotised)
     const freed = this.state === 'defeat' && this.st > 80;
     ell(c, hx - 18, hy - 28, 5, 4, '#1a0a0a'); ell(c, hx - 18, hy - 28, 4, 3, freed ? '#2a1a0a' : GLOW); P(c, hx - 20, hy - 30, '#ffffff');
-    // hypno-collar (weak spot when dazed)
+    // hypno-collar (weak spot when dazed): glows while it can be hit
     if (!(this.state === 'defeat' && this.st > 40)) {
-      const cc = flick ? '#ffffff' : '#8a96a8';
-      R(c, hx + 6, hy - 46, 30, 36, '#2a2a34'); R(c, hx + 7, hy - 45, 28, 34, cc); R(c, hx + 7, hy - 45, 28, 4, '#c8d0dc');
+      put(BossArt.blueCollar(), hx + 6, hy - 46);
       const bl = (t >> 3) % 2 ? '#e070ff' : '#7a3aa0'; ell(c, hx + 21, hy - 52, 5, 5, bl); P(c, hx + 19, hy - 54, '#ffffff');
       line(c, hx + 21, hy - 57, hx + 26, hy - 70, '#5a6070', 2);
+      if (this.isOpen() && (t >> 2) % 2) { c.globalAlpha = 0.45; ell(c, hx + 21, hy - 28, 24, 22, '#ffe060'); c.globalAlpha = 1; }
     }
     if (this.state === 'lunge' && this.sub === 2) for (let i = 0; i < 3; i++) { const a = t / 10 + i * 2.1; text(c, '*', hx + 20 + Math.cos(a) * 24, hy - 76 + Math.sin(a) * 5, '#ffe040', 8, 'c'); }
     // tail sweep
