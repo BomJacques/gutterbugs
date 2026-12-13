@@ -120,6 +120,7 @@ function drawLawnLevel(c, L, cam, t) {
     for (let x = -off; x < W; x += img.width) c.drawImage(img, x, yy);
   };
   if (LY.far) { bigTile(c, BG2.far, cx, cy, 0.1, 0.08, 62, 3.2, 1.6); Post.haze(c, 50 - cy * 0.08, 150 - cy * 0.08, 0.34); }
+  Light.shafts(c, 'lawn', { x: cx, y: cy }, t);   // sun shafts live in the background, behind the fence and everything nearer
   if (LY.mid) { bigTile(c, BG2.fence, cx, cy, 0.32, 0.25, 150, 2.4, 0.8); Post.haze(c, 96 - cy * 0.25, 170 - cy * 0.25, 0.12); }
   if (!LY.lawn) return;
   // back lawn: soft band + two rows of live blades at parallax 0.6 and 0.8

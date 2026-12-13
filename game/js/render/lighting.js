@@ -30,18 +30,19 @@ const Light = {
     }
     x2.putImageData(im, 0, 0); return (this._mask[name] = cv2);
   },
-  // call after the world is drawn, before the HUD. k scales the whole effect (for fades).
-  post(c, name, cam, t, k) {
-    let z = this.spec(name); k = k === undefined ? 1 : k; if (k <= 0) return;
-    if ((name === 'gutter' || name === 'lawn') && typeof Sky !== 'undefined') { const p = Sky.ph(); z = Object.assign({}, z, { amb: p.amb, ambA: (z.ambA + p.ambA) * 0.55, key: p.key, shaftA: z.shaftA * p.shaft }); }
+  // Background sun shafts: drawn by the level right after the sky and far layers, so every nearer layer, platform and hero sits in front of them.
+  shafts(c, name, cam, t) {
+    let z = this.spec(name); if (typeof Sky !== 'undefined') { const p = Sky.ph(); z = Object.assign({}, z, { key: p.key, shaftA: z.shaftA * p.shaft }); }
+    c.save(); this.shaftsInto(c, z, cam, t, 1, 0.1); c.restore();
+  },
+  shaftsInto(c, z, cam, t, k, par) {
+    if (!(z.shafts > 0)) return;
     c.save();
-    // ambient colour grade: warm over the lawn, cool in the gutter, hot amber in the mite world
-    if (z.ambA > 0) { c.globalCompositeOperation = 'soft-light'; c.globalAlpha = Math.min(1, z.ambA * 3 * k); R(c, 0, 0, W, H, z.amb); }
     // sun shafts: stepped parallelogram bands that slant along the light direction and drift slowly with the camera
     if (z.shafts > 0) {
       const slope = -LIGHT.dir.x / -LIGHT.dir.y, len = H * 0.85; c.globalCompositeOperation = 'lighter'; c.fillStyle = z.key;
       for (let i = 0; i < z.shafts; i++) {
-        const w0 = 16 + ((i * 13) % 14), span = W + 260, bx = (((i * 197 + 60) - (cam ? cam.x : 0) * 0.22 + Math.sin(t / 230 + i * 1.9) * 10) % span + span) % span - 130;
+        const w0 = 16 + ((i * 13) % 14), span = W + 260, bx = (((i * 197 + 60) - (cam ? cam.x : 0) * par + Math.sin(t / 230 + i * 1.9) * 10) % span + span) % span - 130;
         for (let j = 0; j < 3; j++) {                                       // three bands that fade as the beam descends
           const y0 = len * j / 3, y1 = len * (j + 1) / 3, xa = bx + slope * y0, xb = bx + slope * y1;
           c.globalAlpha = z.shaftA * k * (1 - j * 0.3) * (0.8 + 0.2 * Math.sin(t / 60 + i));
@@ -51,6 +52,17 @@ const Light = {
         }
       }
     }
+    c.restore();
+  },
+  // call after the world is drawn, before the HUD. k scales the whole effect (for fades).
+  post(c, name, cam, t, k) {
+    let z = this.spec(name); k = k === undefined ? 1 : k; if (k <= 0) return;
+    if ((name === 'gutter' || name === 'lawn') && typeof Sky !== 'undefined') { const p = Sky.ph(); z = Object.assign({}, z, { amb: p.amb, ambA: (z.ambA + p.ambA) * 0.55, key: p.key, shaftA: z.shaftA * p.shaft }); }
+    c.save();
+    // ambient colour grade: warm over the lawn, cool in the gutter, hot amber in the mite world
+    if (z.ambA > 0) { c.globalCompositeOperation = 'soft-light'; c.globalAlpha = Math.min(1, z.ambA * 3 * k); R(c, 0, 0, W, H, z.amb); }
+    // sun shafts: for the outdoor zones they are a BACKGROUND element (see Light.shafts, drawn behind the playfield layers)
+    if (name !== 'gutter' && name !== 'lawn') this.shaftsInto(c, z, cam, t, k, 0.22);
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = k;
     if (z.vig > 0 || z.ao > 0) c.drawImage(this.mask(name), 0, 0);
     c.restore();

@@ -331,6 +331,7 @@ function drawGutterLevel(c, L, cam, t) {
   };
   // far suburb + the Baron's power pole looming
   if (LY.far) { bigTile(c, BG.far, cx, cy, 0.1, 0.08, 70, 3.2, 1.6); Post.haze(c, 60 - cy * 0.08, 160 - cy * 0.08, 0.3); }
+  Light.shafts(c, 'gutter', { x: cx, y: cy }, t);   // background only: they must not cross the nearer layers
   if (LY.far) {
     const px = Math.round(L.len * 0.1 - cx * 0.1 + 260), py = Math.round(-40 - cy * 0.08);
     if (px > -60 && px < W + 60) {
