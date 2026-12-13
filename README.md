@@ -23,6 +23,10 @@ Or host the repo with GitHub Pages (Settings, Pages, deploy from `main` / root).
 | Crawl | hold Down while moving | Down + direction |
 | Drop through a thin ledge | Down + Jump | Down + JUMP |
 | Pause | Enter | PAUSE |
+| Slime shield (bacteria level) | X | SHIELD (the ATK button relabels itself) |
+| Divide (bacteria level) | Z | DIVIDE |
+| Pilus grapple (bacteria level) | V / Shift | PILUS (shows only in that level) |
+| Cling (mite level) | hold X | hold CLING |
 
 Touch controls appear automatically on touch devices. Force with `?touch=1`, hide with `?touch=0`. Tip for iPad: Share, Add to Home Screen, for a full-screen game.
 

@@ -28,6 +28,8 @@
     #tc #pad .l { top: 50%; left: 9%; transform: translateY(-50%); } #tc #pad .r { top: 50%; right: 9%; transform: translateY(-50%); }
     #tc #bj { right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: calc(var(--u) * 1.45); height: calc(var(--u) * 1.45); }
     #tc #ba { right: calc(max(18px, env(safe-area-inset-right)) + var(--u) * 1.6); bottom: calc(max(18px, env(safe-area-inset-bottom)) + var(--u) * .5); width: calc(var(--u) * 1.25); height: calc(var(--u) * 1.25); }
+    #tc #bp { display: none; right: calc(max(18px, env(safe-area-inset-right)) + var(--u) * .1); bottom: calc(max(18px, env(safe-area-inset-bottom)) + var(--u) * 1.6); width: calc(var(--u) * 1.15); height: calc(var(--u) * 1.15); }
+    #tc.bac #bp { display: flex; }
     #tc #bs { right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: calc(var(--u) * .85); height: calc(var(--u) * .62); }
     #tc #menu { position: absolute; left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: none; gap: 8px; pointer-events: none; }
     #tc #menu .c { position: static; width: auto; min-width: calc(var(--u) * 1.15); padding: 0 10px; height: calc(var(--u) * .62); }
@@ -42,17 +44,22 @@
   const root = document.createElement('div'); root.id = 'tc';
   root.innerHTML =
     '<div id="pad" class="c"><i class="u">▲</i><i class="d">▼</i><i class="l">◀</i><i class="r">▶</i></div>' +
-    '<div id="ba" class="c" data-k="KeyX">ATK</div><div id="bj" class="c" data-k="KeyZ">JUMP</div>' +
+    '<div id="ba" class="c" data-k="KeyX">ATK</div><div id="bj" class="c" data-k="KeyZ">JUMP</div><div id="bp" class="c" data-k="KeyV">PILUS</div>' +
     '<div id="bs" class="c sq" data-k="Enter">PAUSE</div>' +
     '<div id="menu"><div class="c sq" data-k="KeyN" data-t="1">NEW</div><div class="c sq" data-k="KeyH" data-t="1">HUB</div>' +
     '<div class="c sq" data-k="KeyR" data-t="1">SEED</div><div class="c sq" data-k="KeyC" data-t="1">CLASSIC</div></div>';
   document.body.appendChild(root);
 
   const unlock = () => { if (window.AU) AU.unlock(); };
-  const setKey = (code, on) => {
-    if (on) { if (!Input.keys[code]) Input.tapped[code] = true; Input.keys[code] = true; }
-    else Input.keys[code] = false;
+  // a tap can start and end between two game frames, so every release is held for at least 70ms
+  const downAt = {}, tok = {};
+  const press = code => { tok[code] = (tok[code] || 0) + 1; if (!Input.keys[code]) { Input.tapped[code] = true; downAt[code] = Date.now(); } Input.keys[code] = true; };
+  const release = code => {
+    if (!Input.keys[code]) return;
+    const my = tok[code] = (tok[code] || 0) + 1, wait = 70 - (Date.now() - (downAt[code] || 0));
+    if (wait > 0) setTimeout(() => { if (tok[code] === my) Input.keys[code] = false; }, wait); else Input.keys[code] = false;
   };
+  const setKey = (code, on) => on ? press(code) : release(code);
 
   // ---- action buttons (multi-touch safe: each pointer owns its button) ----
   root.querySelectorAll('[data-k]').forEach(el => {
@@ -122,5 +129,12 @@
   }
 
   // ---- title-screen extras (new game, hub mode, seed, classic) only on the title ----
+  // buttons say what they do in the current scene
+  const LABELS = { BacteriaScene: ['SHIELD', 'DIVIDE'], MiteScene: ['CLING', 'JUMP'] }, elA = root.querySelector('#ba'), elJ = root.querySelector('#bj');
+  setInterval(() => {
+    const n = (typeof G !== 'undefined' && G.scene) ? G.scene.constructor.name : '', lb = LABELS[n] || ['ATK', 'JUMP'];
+    if (elA.textContent !== lb[0]) elA.textContent = lb[0]; if (elJ.textContent !== lb[1]) elJ.textContent = lb[1];
+    root.classList.toggle('bac', n === 'BacteriaScene');
+  }, 150);
   setInterval(() => { root.classList.toggle('title', (typeof G !== 'undefined' && G.scene instanceof TitleScene)); }, 150);
 })();

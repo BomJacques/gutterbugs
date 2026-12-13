@@ -4,7 +4,7 @@
 // Microscope palette. Syrup physics: you stop the instant you stop pushing, with a little Brownian jitter.
 // Eat nutrients, DIVIDE (Z) to build a colony, SLIME SHIELD (X) against toxins/phages. With 4+ cells touching the
 // hooklet zipper at the end you dissolve it. Reward: the Myna's feather rots, so its dives land less accurately.
-const BAC = { W: 2640, H: 340, ZIP: 2060, NEED: 4 };
+const BAC = { W: 2640, H: 340, ZIP: 2060, NEED: 4, PILUS: 190 };
 const bTop = x => 46 + 18 * Math.sin(x / 170 + (BAC.p1 || 0)) + 12 * Math.sin(x / 61 + 1 + (BAC.p2 || 0)) + 38 * Math.max(0, Math.sin((x - 950) / 120)) * (x > 950 && x < 1190 ? 1 : 0);
 const bBot = x => 292 - 20 * Math.sin(x / 210 + 2 + (BAC.p3 || 0)) - 10 * Math.sin(x / 73 + (BAC.p4 || 0)) - 38 * Math.max(0, Math.sin((x - 950) / 120)) * (x > 950 && x < 1190 ? 1 : 0);
 
@@ -14,7 +14,7 @@ class BacteriaScene {
     const v = G.runSeed > 0, seed = v ? 1 + Math.floor(hash(G.runSeed * 11 + 5) * 1e6) : 5150, r = rng(seed), q = rng(seed + 1);
     const jit = (a) => v ? (q() - 0.5) * a : 0;          // seeded layouts jitter positions; the classic layout stays exactly as designed
     BAC.p1 = v ? q() * 6.28 : 0; BAC.p2 = v ? q() * 6.28 : 0; BAC.p3 = v ? q() * 6.28 : 0; BAC.p4 = v ? q() * 6.28 : 0;
-    this.p = { x: 40, y: 170, vx: 0, vy: 0, a: 0, shield: 0, cd: 0, bio: 0, inv: 0 };
+    this.p = { x: 40, y: 170, vx: 0, vy: 0, a: 0, shield: 0, cd: 0, bio: 0, inv: 0, pcd: 0, pwhiff: 0, pil: null };
     this.cells = [{ x: 40, y: 170 }];                 // colony: cells[0] is you, the rest are clones in tow
     this.hist = [];
     this.food = []; for (let i = 0; i < 46; i++) { const x = 120 + i * 42 + r() * 20, y = bTop(x) + 14 + r() * (bBot(x) - bTop(x) - 28); this.food.push({ x, y, got: false, ph: r() * 6 }); }
@@ -23,6 +23,11 @@ class BacteriaScene {
     this.turrets = [{ x: 700, up: true }, { x: 1420, up: false }, { x: 1750, up: true }].map(o => ({ x: (o.x += jit(120)), y: o.up ? bTop(o.x) + 2 : bBot(o.x) - 2, up: o.up, t: Math.floor(r() * 100), ring: -1 }));
     this.hunters = [1100, 1550].map(b => ({ x: b + jit(160), y: 170, vx: 0, vy: 0, st: 'circle', t: 0, ang: 0, dead: false }));
     const c1 = 300 + jit(80), c2 = 1250 + jit(80); this.cur = [{ x0: c1, x1: c1 + 220, fx: 0.18, fy: 0 }, { x0: c2, x1: c2 + 250, fx: -0.2, fy: 0.05 }];
+    // RAPIDS: a headwind stronger than your swimming. Fire the PILUS (V) at a waving DNA strand and reel across.
+    const ra = 200 + jit(30);
+    this.cur.push({ x0: ra, x1: ra + 120, fx: -0.6, fy: 0, rapid: 1 }, { x0: 960, x1: 1200, fx: -0.6, fy: 0, rapid: 1 });
+    this.strands = [];
+    for (const [x, up] of [[ra + 25, false], [ra + 95, true], [ra + 135, false], [1000, true], [1085, false], [1170, true], [1235, false]]) { const by = up ? bTop(x) : bBot(x); this.strands.push({ x, y: by + (up ? 50 : -50), bx: x, by, up, ph: x * 0.37 }); }
     this.zip = 1; this.cp = { x: 40, y: 170 }; this.boss = null; this.nets = []; this.bossDead = false;
     this.motes = Array.from({ length: 24 }, () => ({ x: r() * 900, y: r() * 340, s: 5 + r() * 18, sp: 0.05 + r() * 0.25 }));
   }
@@ -31,7 +36,7 @@ class BacteriaScene {
     if (this.p.inv > 0) return;
     if (this.cells.length > 1) { const c = this.cells.pop(); FX.burst(c.x, c.y, 10, ['#a8ffd0', '#fff', '#60d0a0'], 1.6, 0.02, 20); this.p.inv = reason === 'toxin' ? 85 : 40; sfx('stomp'); }
     else if (reason === 'toxin' || reason === 'gulp') { this.p.bio = 0; this.p.inv = 85; this.p.vx -= 2.5; sfx('stomp'); FX.burst(this.p.x, this.p.y, 10, ['#ffb050', '#fff'], 1.6, 0.02, 18); }   // a lone cell is poisoned and loses its food, not the level
-    else { FX.burst(this.p.x, this.p.y, 18, ['#a8ffd0', '#fff', '#60d0a0'], 2.4, 0.02, 26); sfx('die'); this.p.x = this.cp.x; this.p.y = this.cp.y; this.p.vx = this.p.vy = 0; this.p.inv = 90; this.cells[0].x = this.p.x; this.cells[0].y = this.p.y; this.hist = []; this.fade = 0.5; }
+    else { FX.burst(this.p.x, this.p.y, 18, ['#a8ffd0', '#fff', '#60d0a0'], 2.4, 0.02, 26); sfx('die'); this.p.pil = null; this.p.x = this.cp.x; this.p.y = this.cp.y; this.p.vx = this.p.vy = 0; this.p.inv = 90; this.cells[0].x = this.p.x; this.cells[0].y = this.p.y; this.hist = []; this.fade = 0.5; }
   }
   update() {
     this.t++; FX.update(); const p = this.p;
@@ -43,6 +48,24 @@ class BacteriaScene {
     const ix = p.stuck > 0 ? 0 : (Input.down('right') ? 1 : 0) - (Input.down('left') ? 1 : 0), iy = p.stuck > 0 ? 0 : (Input.down('down') ? 1 : 0) - (Input.down('up') ? 1 : 0), n = Math.hypot(ix, iy) || 1;
     p.vx = p.vx * 0.78 + ix / n * 0.42 + (Math.random() - 0.5) * 0.12; p.vy = p.vy * 0.78 + iy / n * 0.42 + (Math.random() - 0.5) * 0.12;
     for (const c of this.cur) if (p.x > c.x0 && p.x < c.x1) { p.vx += c.fx; p.vy += c.fy; }
+    // PILUS grapple: shoot a hair-like pilus at a DNA strand, then reel in with jerky pulls (press again to let go)
+    if (p.pcd > 0) p.pcd--; if (p.pwhiff > 0) p.pwhiff--;
+    if (Input.hit('pilus')) {
+      if (p.pil) { p.pil = null; p.pcd = 20; }
+      else if (p.pcd <= 0 && !(p.stuck > 0)) {
+        let best = null, bs = 1e9;
+        for (const st of this.strands) { const d = Math.hypot(st.x - p.x, st.y - p.y); if (d > BAC.PILUS || d < 12) continue; const sc = d - ((ix || iy) ? 50 * ((st.x - p.x) * ix + (st.y - p.y) * iy) / (d * n) : 0); if (sc < bs) { bs = sc; best = st; } }
+        if (best) { p.pil = { s: best, tip: 0, t: 0 }; sfx('spray'); } else { p.pcd = 25; p.pwhiff = 10; sfx('select'); }
+      }
+    }
+    if (p.pil) {
+      const st = p.pil.s, d = Math.hypot(st.x - p.x, st.y - p.y); p.pil.t++; p.pil.tip = Math.min(1, p.pil.tip + 0.22);
+      if (p.stuck > 0 || p.pil.t > 90) { p.pil = null; p.pcd = 30; }
+      else if (p.pil.tip >= 1) {
+        if (d < 9) { p.pil = null; p.pcd = 6; p.vx *= 0.3; p.vy *= 0.3; FX.burst(st.x, st.y, 5, ['#ffd0f0', '#fff'], 1.2, 0, 12); }
+        else { const k = (p.pil.t % 9 < 5) ? 3.6 : 0.8; p.vx = (st.x - p.x) / d * k; p.vy = (st.y - p.y) / d * k; }
+      }
+    }
     p.x += p.vx; p.y += p.vy; if (ix || iy) p.a = Math.atan2(p.vy, p.vx);
     p.x = clamp(p.x, 6, BAC.W - 6); p.y = clamp(p.y, bTop(p.x) + 6, bBot(p.x) - 6);
     for (const r of this.rocks) { const d = Math.hypot(p.x - r.x, p.y - r.y); if (d < r.r + 5) { const k = (r.r + 5 - d) / (d || 1); p.x += (p.x - r.x) * k; p.y += (p.y - r.y) * k; } }
@@ -121,6 +144,7 @@ class BacteriaScene {
     this.near = this.cells.filter(c => Math.abs(c.x - BAC.ZIP) < 22).length;
     if (this.zip > 0) { if (p.x > BAC.ZIP - 8 && this.near < BAC.NEED) p.x = BAC.ZIP - 8; if (this.near >= BAC.NEED) { this.zip = Math.max(0, this.zip - 0.007); if (this.t % 6 === 0) FX.burst(BAC.ZIP, 60 + Math.random() * 220, 2, ['#ffb0e0', '#fff'], 1, 0, 14); } }
     this.msg = this.zip > 0 && p.x > BAC.ZIP - 90 ? (this.near >= BAC.NEED ? 'DISSOLVING THE HOOKLETS...' : 'NEED ' + BAC.NEED + ' CELLS AT THE ZIPPER (' + this.cells.length + ')') : '';
+    if (!this.msg && this.cur.some(cu => cu.rapid && p.x > cu.x0 - 70 && p.x < cu.x1) && this.strands.some(st => Math.hypot(st.x - p.x, st.y - p.y) < BAC.PILUS)) this.msg = p.pil ? '' : (touchUI() ? 'HEADWIND! TAP PILUS TO GRAB A STRAND' : 'HEADWIND! PRESS V TO GRAB A STRAND');
     this.cam.x = clamp(lerp(this.cam.x, p.x - W / 2 + p.vx * 20, 0.1), 0, BAC.W - W); this.cam.y = clamp(lerp(this.cam.y, p.y - H / 2, 0.08), 0, BAC.H - H);
   }
   cell(c, x, y, a, t, big, col) { // a rod-shaped bacterium: capsule body, nucleoid, corkscrew flagellum
@@ -158,8 +182,18 @@ class BacteriaScene {
     for (const ph of this.phages) if (!ph.dead) { const x = ph.x - cx, y = ph.y - cy + Math.sin(t / 12 + ph.ph) * 1.5; poly(c, [x - 4, y - 5, x + 4, y - 5, x + 6, y, x + 4, y + 4, x - 4, y + 4, x - 6, y], '#d050c0'); poly(c, [x - 2, y - 4, x + 2, y - 4, x + 3, y, x - 3, y], '#ff90e8'); R(c, x - 1, y + 4, 2, 4, '#9a3a90'); for (let k = -1; k <= 1; k += 2) { line(c, x + k, y + 8, x + k * 6, y + 12 + Math.sin(t / 8 + k) * 1.5, '#b848a8'); line(c, x, y + 8, x + k * 3, y + 13, '#b848a8'); } }
     // hunters
     for (const h of this.hunters) if (!h.dead) { const x = h.x - cx, y = h.y - cy, a = h.st === 'lunge' ? Math.atan2(h.vy, h.vx) : h.ang + Math.PI / 2; this.cell(c, x, y, a, t * 2, 0, h.st === 'wind' ? '#ff5030' : '#e08030'); if (h.st === 'wind') text(c, '!', x, y - 14, '#ff4040', 8, 'c'); }
+    // DNA strands: waving double helices hanging off the walls; they glow when the pilus can reach them
+    for (const st of this.strands) {
+      const bx = st.bx - cx, by = st.by - cy, tx = st.x - cx, ty = st.y - cy; if (tx < -20 || tx > W + 20) continue;
+      for (let i = 0; i < 9; i++) { const f = i / 8, w = Math.sin(t / 12 + st.ph + i * 0.9) * 3.2 * f, x = lerp(bx, tx, f) + w, y = lerp(by, ty, f), x2 = lerp(bx, tx, f) - w;
+        P(c, x, y, '#ff9ad0'); P(c, x2, y, '#ffd0f0'); if (i % 2 === 0) line(c, x, y, x2, y, '#b060a0'); }
+      const near = Math.hypot(st.x - p.x, st.y - p.y) < BAC.PILUS && !p.pil && !(p.pcd > 0);
+      c.globalAlpha = near ? 0.45 + 0.3 * Math.sin(t / 5) : 0.25; ell(c, tx, ty, near ? 6 : 4, near ? 6 : 4, '#ffe040'); c.globalAlpha = 1; P(c, tx, ty, '#fff');
+    }
     // colony (followers behind, you in front, shield bubble)
     for (let i = this.cells.length - 1; i >= 0; i--) { const q = this.cells[i]; if (i === 0 && p.inv > 0 && (t >> 2) % 2) continue; this.cell(c, q.x - cx, q.y - cy, i ? Math.atan2((this.hist[Math.min(this.hist.length - 1, i * 9 - 3)] || p).y - q.y, (this.hist[Math.min(this.hist.length - 1, i * 9 - 3)] || p).x - q.x) : p.a, t, 0, i ? '#38a882' : '#48d8a0'); }
+    if (p.pil) { const st = p.pil.s, k = p.pil.tip, x0 = p.x - cx, y0 = p.y - cy, x1 = lerp(p.x, st.x, k) - cx, y1 = lerp(p.y, st.y, k) - cy; line(c, x0, y0, x1, y1, '#e8fff4'); P(c, x1, y1, '#ffffff'); P(c, x1 + 1, y1, '#ffd0f0'); }
+    else if (p.pwhiff > 0) { const a = p.a || 0; line(c, p.x - cx, p.y - cy, p.x - cx + Math.cos(a) * 20, p.y - cy + Math.sin(a) * 20, '#8ac8e0'); }
     if (p.shield > 0) { const r = 16 + Math.sin(t / 3) * 1; c.globalAlpha = 0.35; ell(c, p.x - cx, p.y - cy, r, r, '#a8ffd0'); c.globalAlpha = 0.9; c.strokeStyle = '#d8fff0'; c.lineWidth = 1; c.beginPath(); c.arc(p.x - cx, p.y - cy, r, 0, 7); c.stroke(); c.globalAlpha = 1; }
     FX.draw(c, cx, cy);
     // the neutrophil: pale lobed blob, granules, a nucleus that shows through, a mouth that opens to swallow
@@ -185,7 +219,7 @@ class BacteriaScene {
     text(c, 'BACTERIA SCALE', 8, 8, '#a8ffd0'); text(c, 'HOST TIME 0.05x', 8, 20, '#8ac8e0');
     text(c, 'COLONY', 8, 32, '#c8fff0'); for (let i = 0; i < 6; i++) R(c, 56 + i * 10, 33, 8, 6, i < this.cells.length ? '#48d8a0' : '#1a3a4a');
     text(c, 'FOOD', 8, 44, '#fff4a0'); for (let i = 0; i < 3; i++) R(c, 56 + i * 10, 45, 8, 4, i < p.bio % 3 + (p.bio >= 3 ? 3 : 0) ? '#fff4a0' : '#1a3a4a');
-    text(c, 'ARROWS SWIM   Z DIVIDE (3 FOOD)   X SLIME SHIELD', W / 2, H - 10, '#8ac8e0', 8, 'c');
+    text(c, touchUI() ? 'PAD SWIM  DIVIDE (3 FOOD)  SHIELD  PILUS' : 'ARROWS SWIM  Z DIVIDE (3 FOOD)  X SHIELD  V PILUS', W / 2, H - 10, '#8ac8e0', 8, 'c');
     if (this.boss && !this.bossDead || (this.boss && this.bossDead && this.boss.t < 70)) { text(c, 'NEUTROPHIL', W / 2, 8, '#ffffff', 8, 'c'); R(c, W / 2 - 60, 18, 120, 6, '#02080e'); R(c, W / 2 - 59, 19, Math.max(0, 118 * this.boss.hp / this.boss.max), 4, this.boss.hp <= 3 ? '#ff4040' : '#d8a0ff'); }
     if (this.msg) text(c, this.msg, W / 2, 40, '#ffe040', 8, 'c');
     if (this.done) { text(c, 'FEATHER ROT SET IN', W / 2, 80, '#ffe040', 16, 'c'); }

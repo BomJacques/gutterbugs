@@ -45,12 +45,14 @@ function hash(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 // ---------- input ----------
+const touchUI = () => document.documentElement.classList.contains('touch');
 const Input = {
   map: {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     KeyZ: 'jump', Space: 'jump', KeyK: 'jump',
     KeyX: 'attack', KeyJ: 'attack', KeyC: 'attack',
+    KeyV: 'pilus', ShiftLeft: 'pilus', ShiftRight: 'pilus',
     Enter: 'start', KeyP: 'start', Escape: 'start'
   },
   keys: {}, held: {}, prev: {}, any: false, anyPrev: false,
@@ -64,6 +66,7 @@ const Input = {
       if (b(0) || b(3)) h.jump = true;
       if (b(1) || b(2)) h.attack = true;
       if (b(9) || b(8)) h.start = true;
+      if (b(4) || b(5) || b(6) || b(7)) h.pilus = true;
       if (b(14) || p.axes[0] < -0.4) h.left = true;
       if (b(15) || p.axes[0] > 0.4) h.right = true;
       if (b(12) || p.axes[1] < -0.5) h.up = true;

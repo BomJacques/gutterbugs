@@ -190,7 +190,7 @@ class MiteScene {
     c.globalAlpha = 0.6; R(c, 4, 4, 128, 40, '#120c18'); c.globalAlpha = 1;
     text(c, 'MITE SCALE', 8, 8, '#ffe040'); text(c, 'HOST TIME 0.25x', 8, 20, '#c8c0d8');
     R(c, 8, 34, 100, 4, '#3a2a4a'); R(c, 8, 34, Math.max(0, p.stam / 90 * 100), 4, p.stam < 25 ? '#ff5a5a' : '#a8e65a');
-    text(c, 'ARROWS MOVE  Z JUMP  HOLD X CLING  DOWN FLAT', W / 2, H - 10, '#c8c0d8', 8, 'c');
+    text(c, touchUI() ? 'PAD MOVE  JUMP  HOLD CLING  DOWN FLAT' : 'ARROWS MOVE  Z JUMP  HOLD X CLING  DOWN FLAT', W / 2, H - 10, '#c8c0d8', 8, 'c');
     if (this.msg) text(c, this.msg, W / 2, 80, '#ffe040', 16, 'c');
     if (this.fade > 0) { c.globalAlpha = this.fade; R(c, 0, 0, W, H, this.done ? '#000' : '#2a1608'); c.globalAlpha = 1; }
   }
