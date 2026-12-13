@@ -25,7 +25,7 @@ Or host the repo with GitHub Pages (Settings, Pages, deploy from `main` / root).
 | Pause | Enter | PAUSE |
 | Slime shield (bacteria level) | X | SHIELD (the ATK button relabels itself) |
 | Divide (bacteria level) | Z | DIVIDE |
-| Pilus grapple (bacteria level) | V / Shift | PILUS (shows only in that level) |
+| Pilus grapple (bacteria level) | V / Shift | PILUS (shows only in that level) | With 3+ cells and no strand in reach it is a colony dash. Slime shield wraps the colony into a ring.
 | Cling (mite level) | hold X | hold CLING |
 
 Touch controls appear automatically on touch devices. Force with `?touch=1`, hide with `?touch=0`. Tip for iPad: Share, Add to Home Screen, for a full-screen game.
