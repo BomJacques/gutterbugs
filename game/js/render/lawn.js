@@ -48,20 +48,44 @@ function bakeLawnBG() {
 
 // ---------- live grass ----------
 // sway: wind (shared with atmospherics) + per-blade phase; push: bend away from the hero within ~22px
-// Blades are cached as tiny sprites keyed by (height, tip offset, colour): one drawImage instead of 4-8 pixel lines.
-const BLADE_CACHE = new Map();
-function bladeSprite(h, dx, col, hi) {
-  const key = h + '|' + dx + '|' + col + '|' + (hi || ''), hit = BLADE_CACHE.get(key); if (hit) return hit;
-  const mdx = Math.round(dx * 0.45), xmin = Math.min(0, dx, mdx) - 1, xmax = Math.max(1, dx + 1, mdx + 1) + 1, sw = xmax - xmin + 1, sh = h + 3;
-  const cv2 = document.createElement('canvas'); cv2.width = sw; cv2.height = sh; const g = cv2.getContext('2d'), ox = -xmin, oy = h + 1;
-  line(g, ox, oy, ox + mdx, oy - h * 0.5, col); line(g, ox + mdx, oy - h * 0.5, ox + dx, oy - h, col);
-  if (h > 24) { line(g, ox + 1, oy, ox + mdx + 1, oy - h * 0.5, col); line(g, ox + mdx + 1, oy - h * 0.5, ox + dx, oy - h, col); } // true-scale blades are 3-4mm wide
-  if (hi) P(g, ox + dx, oy - h, hi);
-  const o = { cv: cv2, ox, oy }; BLADE_CACHE.set(key, o); return o;
+// Blades are cached sprites keyed by (style, height, tip offset, colour). Each is a tapered, shaded blade drawn along a
+// curved path: dark root, lit left edge (the key light is upper-left), shaded right edge, bright tip.
+//   style 0 = fine hair, 1 = lawn blade, 2 = broad blade, 3 = seed stalk, 4 = dry straw blade
+const BLADE_CACHE = new Map(), RAMPS = {};
+function grassRamp(col) { return RAMPS[col] || (RAMPS[col] = { dk: shade(col, 0.58), md: col, lt: shade(col, 1.3), tip: shade(col, 1.6) }); }
+function bladeSprite(h, dx, col, hi, st) {
+  const key = st + '|' + h + '|' + dx + '|' + col + '|' + (hi || ''), hit = BLADE_CACHE.get(key); if (hit) return hit;
+  const R4 = grassRamp(col), wmax = st === 2 ? 4 : st === 1 ? 3 : 2, pad = wmax + (st === 3 ? 4 : 1);
+  const xmin = Math.min(0, dx) - pad, xmax = Math.max(0, dx) + pad, sw = xmax - xmin + 1, sh = h + 4, ox = -xmin, oy = h + 2;
+  const cv2 = document.createElement('canvas'); cv2.width = sw; cv2.height = sh; const g = cv2.getContext('2d');
+  const cxc = 2 * Math.round(dx * 0.45) - dx / 2, steps = Math.max(6, h * 2);
+  const pix = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, cx = Math.round(2 * (1 - t) * t * cxc + t * t * dx) + ox, y = Math.round(oy - t * h);
+    if (st === 3) { pix(cx, y, t < 0.2 ? R4.dk : t < 0.75 ? R4.md : '#b8a860'); continue; }   // seed stalk: green stem turning straw
+    let w = st === 0 ? 1 : st === 2 ? (t < 0.3 ? 4 : t < 0.62 ? 3 : t < 0.86 ? 2 : 1) : (h < 14 ? (t < 0.5 ? 2 : 1) : (t < 0.42 ? 3 : t < 0.8 ? 2 : 1));
+    const x0 = cx - (w >> 1);
+    for (let k = 0; k < w; k++) {
+      let c = t < 0.12 ? R4.dk : w === 1 ? (t > 0.9 ? R4.tip : R4.md) : k === 0 ? R4.lt : k === w - 1 ? R4.dk : R4.md;
+      if (st === 2 && w >= 3 && k === 1 && t > 0.18 && t < 0.8) c = R4.lt;                // midrib catches the light
+      if (t > 0.94 && !(w > 1 && k === w - 1)) c = R4.tip;
+      pix(x0 + k, y, c);
+    }
+  }
+  if (st === 3) { const tx = Math.round(dx) + ox, ty = oy - h; for (const [a, b, c] of [[0, 0, '#e0d490'], [-1, 1, '#c8b868'], [1, 1, '#d8c878'], [0, 2, '#c8b868'], [-1, 3, '#a89848'], [1, 3, '#b8a858'], [0, -1, '#f0e8b0']]) pix(tx + a, ty + b, c); }
+  else if (hi) pix(Math.round(dx) + ox, oy - h, hi);
+  const o = { cv: cv2, ox, oy }; if (BLADE_CACHE.size > 2600) BLADE_CACHE.clear(); BLADE_CACHE.set(key, o); return o;   // hard cap: keeps memory bounded on small devices
+}
+// tufts: grass grows in clumps, tall in the middle and shorter at the edges, fanning outward, with the odd bare patch
+function clump(wx, size) {
+  const id = Math.floor(wx / size), pos = (wx - id * size) / size, ch = hash(id * 31 + 7);
+  return { hm: (0.62 + ch * 0.7) * (1 - 0.5 * Math.pow(Math.abs(pos * 2 - 1), 1.4)), lb: (pos - 0.5) * 9 + (ch - 0.5) * 6, gap: ch < 0.1 };
 }
 function blade(c, x, y, h, lean, col, hi, t, wx, push) {
-  const w = ATM.windAt(wx, t), sway = Math.sin(t / 37 + wx * 0.11) * (1 + w * 0.08) + w * 0.15;
-  const hh = (Math.round(h / 2) * 2) | 0, dx = clamp(Math.round(lean + sway * hh / 18 + push * hh / 14), -16, 16), s = bladeSprite(hh, dx, col, hi);
+  const w = ATM.windAt(wx, t), sway = Math.sin(t / 37 + wx * 0.11) * (1 + w * 0.08) + w * 0.15, hs = hash(wx * 5 + 1), hd = hash(wx * 9 + 3);
+  let st = h < 16 ? 1 : hs < 0.2 ? 0 : hs > 0.8 && h > 22 ? 2 : 1;
+  if (h > 30 && hd > 0.975) st = 3; else if (hd > 0.94 && h > 12) { st = 4; col = '#a6a052'; }   // a seed stalk or a dry straw blade
+  const hh = Math.max(4, (Math.round(h / 3) * 3) | 0), dx = clamp(Math.round(lean + sway * hh / 18 + push * hh / 14), -14, 14), s = bladeSprite(hh, dx, col, hi, st === 4 ? 1 : st);
   c.drawImage(s.cv, Math.round(x) - s.ox, Math.round(y) - s.oy);
 }
 function grassPush(S, wx, y) {
@@ -88,7 +112,7 @@ function drawLawnLevel(c, L, cam, t) {
   { const off = cx * 0.7; for (let sx = -60 - (off % 60); sx < W + 60; sx += 60) if (((Math.floor((sx + off) / 60)) & 1) === 0) poly(c, [sx, by, sx + 30, by, sx + 44, by + 40, sx + 14, by + 40], '#64a646'); }
   R(c, 0, by, W, 3, '#3e7a2e'); for (let x = 0; x < W; x += 2) if (hash(x + (cx >> 1)) > 0.5) P(c, x, by + 3, '#3e7a2e');
   for (let y = by + 4; y < by + 10; y += 2) for (let x = (y >> 1) % 4; x < W; x += 4) P(c, x, y, '#4e8e38');
-  for (const [f, y0, n, cols] of [[0.6, by + 8, 3, ['#4e8e36', '#5a9c3e']], [0.8, by + 34, 5, ['#58a03c', '#66b046', '#4a8c32']]]) {
+  for (const [f, y0, n, cols] of [[0.6, by + 8, 3, ['#6aae52', '#78ba5c', '#5ea448']], [0.7, by + 21, 3, ['#5ca642', '#6cb44c', '#4e9a38']], [0.8, by + 34, 4, ['#4e9a36', '#5eaa42', '#428a30']]]) {
     const off = cx * f;
     for (let sx = -4 - (off % n); sx < W + 4; sx += n) {
       const wx = Math.round(sx + off), hsh = hash(wx * 3 + f * 100);
@@ -99,10 +123,16 @@ function drawLawnLevel(c, L, cam, t) {
         else if (kind === 1) { R(c, fx - 2, fy - fh - 2, 5, 4, '#e8e0f8'); R(c, fx - 1, fy - fh - 3, 3, 1, '#c8b8f0'); P(c, fx, fy - fh + 2, '#b8a8e0'); }                         // clover head
         else { R(c, fx - 1, fy - fh - 1, 3, 3, '#f8d820'); P(c, fx - 2, fy - fh, '#e8b810'); P(c, fx + 2, fy - fh, '#e8b810'); P(c, fx, fy - fh - 2, '#e8b810'); P(c, fx, fy - fh + 2, '#e8b810'); }   // dandelion
       }
-      blade(c, sx, Math.round(y0 - cy * (f - 0.6) * 0.6), (f > 0.7 ? 34 : 22) + hsh * 56 * f, (hsh - 0.5) * 10, cols[(hsh * cols.length) | 0], hsh > 0.93 ? '#d8f080' : null, t, wx, 0);
+      const cl = clump(wx, f > 0.7 ? 26 : 16); if (cl.gap) continue;
+      blade(c, sx, Math.round(y0 - cy * (f - 0.6) * 0.6), ((f > 0.7 ? 34 : 22) + hsh * 56 * f) * cl.hm, (hsh - 0.5) * 5 + cl.lb, cols[(hsh * cols.length) | 0], hsh > 0.93 ? '#d8f080' : null, t, wx, 0);
     }
   }
-  R(c, 0, Math.round(by + 34 - cy * 0.12), W, H, '#4a8c34');
+  { // the darker ground wash starts with a dithered fade, not a hard edge
+    const wy = Math.round(by + 34 - cy * 0.12);
+    if (!BG2.dith) BG2.dith = makeTile(W, 8, cc => { for (let k = 0; k < 8; k++) { const n = [0, 1, 1, 2, 2, 3, 3, 4][k]; for (let x = 0; x < W; x++) if ((x + k * 2) % 4 < n) P(cc, x, k, '#3f8030'); } });
+    c.drawImage(BG2.dith, 0, wy - 8);
+    R(c, 0, wy, W, H, '#3f8030');
+  }
   // drains (hose nozzles) on the play plane
   for (const d of L.drains) drawNozzle(c, d, cx, cy, t);
   if (L.outlet) drawNozzle(c, L.outlet, cx, cy, t);
@@ -131,7 +161,8 @@ function drawLawnFloor(c, L, cam, t, S) {
   for (let sx = -2 - (cx % 3); sx < W + 2; sx += 3) {
     const wx = sx + cx, g = groundAt(L, wx); if (isNaN(g)) continue;
     const hsh = hash(wx * 7), y = Math.round(g - cy) + 1;
-    blade(c, sx, y, 8 + hsh * 16, (hsh - 0.5) * 3, hsh > 0.5 ? '#5aa83c' : '#4a9632', hsh > 0.96 ? '#e8f8a0' : null, t, wx, grassPush(S, wx, g));
+    const cl = clump(wx, 15); if (cl.gap && hsh < 0.7) continue;
+    blade(c, sx, y, (8 + hsh * 16) * Math.max(0.55, cl.hm), (hsh - 0.5) * 3 + cl.lb * 0.4, hsh > 0.5 ? '#5aa83c' : '#4a9632', hsh > 0.96 ? '#e8f8a0' : null, t, wx, grassPush(S, wx, g));
   }
   // mud gap edges
   for (const d of L.grates) {
@@ -147,9 +178,9 @@ function drawLawnFore(c, cam, t) {
   for (let sx = -10 - (off % 7); sx < W + 10; sx += 7) {
     const wx = Math.round(sx + off), hsh = hash(wx * 13 + 5);
     if (hsh < 0.55) continue;
-    const h = 18 + hsh * 40;
-    blade(c, sx, base, h, (hsh - 0.7) * 20, hsh > 0.8 ? '#1e4a18' : '#2a5a1e', null, t, wx, 0);
-    blade(c, sx + 1, base, h - 2, (hsh - 0.7) * 20, '#3a6e28', null, t, wx, 0);
+    const cl = clump(wx, 34); if (cl.gap) continue;
+    const h = (18 + hsh * 40) * Math.max(0.6, cl.hm);
+    blade(c, sx, base, h, (hsh - 0.7) * 12 + cl.lb * 1.3, hsh > 0.8 ? '#24561c' : '#2e6422', null, t, wx, 0);
   }
 }
 // hose nozzle in place of a kerb drain: green hose coil end + brass fitting, glows when you can enter
