@@ -10,7 +10,7 @@
   document.documentElement.classList.add('touch');
   const css = document.createElement('style');
   css.textContent = `
-    html.touch, html.touch body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+    html.touch, html.touch body, html.touch canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
     html.touch #hint { display: none; }
     @media (orientation: portrait) { html.touch body { align-items: flex-start; } }
     #tc { position: fixed; inset: 0; pointer-events: none; z-index: 20; --u: clamp(60px, 11vmin, 104px);
@@ -86,6 +86,11 @@
   addEventListener('contextmenu', e => e.preventDefault());
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => addEventListener(t, e => e.preventDefault()));
   document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  // iOS Safari ignores user-scalable=no, so kill double-tap zoom and pinch by hand
+  let lastEnd = 0;
+  document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastEnd < 350) e.preventDefault(); lastEnd = n; }, { passive: false });
+  document.addEventListener('touchstart', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', e => e.preventDefault());
   addEventListener('blur', padClear);
 
   // ---- title-screen extras (new game, hub mode, seed, classic) only on the title ----
