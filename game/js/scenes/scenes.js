@@ -488,8 +488,8 @@ class ZoneClearScene {
       text(c, 'NEXT: BACKYARD LAWN ZONE', W / 2, 66, '#a8e65a', 8, 'c');
       text(c, 'GRASS-BLADE FORESTS, SPRINKLERS,', W / 2, 88, '#ffffff', 8, 'c');
       text(c, 'A LAWNMOWER CHASE AND THE GARDEN', W / 2, 106, '#ffffff', 8, 'c');
-      text(c, 'HOSE DRAIN... COMING IN THE NEXT BUILD', W / 2, 124, '#ffffff', 8, 'c');
-      text(c, 'THANKS FOR PLAYING THE SLICE!', W / 2, 152, '#ffe040', 8, 'c');
+      text(c, 'THE HOSE DRAIN LEADS DOWN THERE...', W / 2, 124, '#ffffff', 8, 'c');
+      text(c, 'GOOD LUCK, BUGS!', W / 2, 152, '#ffe040', 8, 'c');
     }
     if ((t >> 4) % 2 && t > 60) text(c, 'PRESS JUMP', W / 2, H - 16, '#ffffff', 8, 'c');
   }

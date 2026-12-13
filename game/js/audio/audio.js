@@ -41,6 +41,18 @@ const SONGS = {
       { w: 'drum', v: 0.55, s: rep('k:2 s:2 k:1 k:1 s:2', 8) }
     ]
   },
+  // the bacteria world: slow and watery
+  bacteria: { bpm: 92, ch: [
+    { w: 'sine', v: 0.06, s: 'A3:16 G3:16 F3:16 E3:16' },
+    { w: 'square', v: 0.03, s: 'A4:4 C5:4 E5:4 D5:2 C5:2 B4:4 D5:4 F5:4 E5:2 D5:2 C5:4 E5:4 G5:4 F5:2 E5:2 E5:8 D5:4 B4:4' },
+    { w: 'triangle', v: 0.13, s: 'A2:8 E2:8 G2:8 D2:8 F2:8 C2:8 E2:8 E2:4 B1:4' },
+    { w: 'drum', v: 0.3, s: rep('k:6 h:2 s:6 h:2', 4) }] },
+  // Neutrophil: fast, galloping, minor
+  neutro: { bpm: 172, ch: [
+    { w: 'square', v: 0.045, s: 'D5:2 D5:1 D5:1 F5:2 A5:2 G5:2 F5:2 E5:4 D5:2 D5:1 D5:1 F5:2 A5:2 C6:2 A#5:2 A5:4 D5:2 D5:1 D5:1 F5:2 A5:2 G5:2 F5:2 E5:4 A5:2 G5:2 F5:2 E5:2 D5:2 E5:2 F5:2 C#5:2' },
+    { w: 'triangle', v: 0.16, s: rep('D2:2 D2:1 D2:1 D3:2 D2:2', 2) + ' ' + rep('A#1:2 A#1:1 A#1:1 A#2:2 A#1:2', 2) + ' ' + rep('D2:2 D2:1 D2:1 D3:2 D2:2', 2) + ' ' + rep('A1:2 A1:1 A1:1 A2:2 A1:2', 2) },
+    { w: 'square', v: 0.016, s: rep('D4:1 F4:1 A4:1 F4:1', 4) + ' ' + rep('A#3:1 D4:1 F4:1 D4:1', 4) + ' ' + rep('D4:1 F4:1 A4:1 F4:1', 4) + ' ' + rep('A3:1 C#4:1 E4:1 C#4:1', 4) },
+    { w: 'drum', v: 0.55, s: rep('k:2 h:2 s:2 h:1 h:1', 8) }] },
   clear: { bpm: 150, loop: false, ch: [
     { w: 'square', v: 0.05, s: 'G4:2 C5:2 E5:2 G5:2 C6:4 G5:2 C6:8' },
     { w: 'triangle', v: 0.14, s: 'C3:2 E3:2 G3:2 C3:2 E3:4 G3:2 C3:8' },

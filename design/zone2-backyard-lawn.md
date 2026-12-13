@@ -46,7 +46,7 @@ Maximum reach is about 77 px for Skitter, 66 for Scythe, 56 for Boomer and 51 fo
 
 | New enemy | Behaviour | Stand-in |
 |---|---|---|
-| Earwig | Pincers guard its front; turns slowly, so hit it from behind or above | termite |
+| Earwig | Pincers (forceps) are at its rear and it turns slowly, so meet it head-on or from above and stay clear of the back end | termite |
 | Crane fly | Slow bob with dangling legs; easy pop, but drifts into your jump arcs | fly |
 | Snail | Shell blocks frontal hits; stomp it or attack the head when it peeks out | roach |
 | Slug | Sits on pavers; leaves a slick when it's hit | tick |

@@ -14,7 +14,7 @@ class BacteriaScene {
     const v = G.runSeed > 0, seed = v ? 1 + Math.floor(hash(G.runSeed * 11 + 5) * 1e6) : 5150, r = rng(seed), q = rng(seed + 1);
     const jit = (a) => v ? (q() - 0.5) * a : 0;          // seeded layouts jitter positions; the classic layout stays exactly as designed
     BAC.p1 = v ? q() * 6.28 : 0; BAC.p2 = v ? q() * 6.28 : 0; BAC.p3 = v ? q() * 6.28 : 0; BAC.p4 = v ? q() * 6.28 : 0;
-    this.p = { x: 40, y: 170, vx: 0, vy: 0, a: 0, shield: 0, cd: 0, bio: 0, inv: 0, pcd: 0, pwhiff: 0, pil: null };
+    this.p = { x: 40, y: 170, vx: 0, vy: 0, a: 0, shield: 0, cd: 0, bio: 0, inv: 0, pcd: 0, pwhiff: 0, pil: null, dash: 0, dcd: 0 };
     this.cells = [{ x: 40, y: 170 }];                 // colony: cells[0] is you, the rest are clones in tow
     this.hist = [];
     this.food = []; for (let i = 0; i < 46; i++) { const x = 120 + i * 42 + r() * 20, y = bTop(x) + 14 + r() * (bBot(x) - bTop(x) - 28); this.food.push({ x, y, got: false, ph: r() * 6 }); }
@@ -31,7 +31,7 @@ class BacteriaScene {
     this.zip = 1; this.cp = { x: 40, y: 170 }; this.boss = null; this.nets = []; this.bossDead = false;
     this.motes = Array.from({ length: 24 }, () => ({ x: r() * 900, y: r() * 340, s: 5 + r() * 18, sp: 0.05 + r() * 0.25 }));
   }
-  enter() { AU.play('title'); }
+  enter() { AU.play(this.boss && !this.bossDead ? 'neutro' : 'bacteria'); }
   lose(reason) {  // colony loses a clone; a lone cell restarts at the checkpoint
     if (this.p.inv > 0) return;
     if (this.cells.length > 1) { const c = this.cells.pop(); FX.burst(c.x, c.y, 10, ['#a8ffd0', '#fff', '#60d0a0'], 1.6, 0.02, 20); this.p.inv = reason === 'toxin' ? 85 : 40; sfx('stomp'); }
@@ -55,7 +55,10 @@ class BacteriaScene {
       else if (p.pcd <= 0 && !(p.stuck > 0)) {
         let best = null, bs = 1e9;
         for (const st of this.strands) { const d = Math.hypot(st.x - p.x, st.y - p.y); if (d > BAC.PILUS || d < 12) continue; const sc = d - ((ix || iy) ? 50 * ((st.x - p.x) * ix + (st.y - p.y) * iy) / (d * n) : 0); if (sc < bs) { bs = sc; best = st; } }
-        if (best) { p.pil = { s: best, tip: 0, t: 0 }; sfx('spray'); } else { p.pcd = 25; p.pwhiff = 10; sfx('select'); }
+        if (best) { p.pil = { s: best, tip: 0, t: 0 }; sfx('spray'); }
+        else if (this.cells.length >= 3 && p.dcd <= 0) {   // COLONY DASH: the whole colony surges, untouchable for a moment
+          const a = (ix || iy) ? Math.atan2(iy, ix) : p.a; p.dash = 16; p.dcd = 100; p.da = a; p.inv = Math.max(p.inv, 18); sfx('spring'); FX.add({ x: p.x, y: p.y, vx: 0, vy: 0, g: 0, ring: 22, col: '#a8ffd0', life: 16 }); }
+        else { p.pcd = 25; p.pwhiff = 10; sfx('select'); }
       }
     }
     if (p.pil) {
@@ -66,13 +69,19 @@ class BacteriaScene {
         else { const k = (p.pil.t % 9 < 5) ? 3.6 : 0.8; p.vx = (st.x - p.x) / d * k; p.vy = (st.y - p.y) / d * k; }
       }
     }
+    if (p.dcd > 0) p.dcd--;
+    if (p.dash > 0) { p.dash--; p.vx = Math.cos(p.da) * 4.6; p.vy = Math.sin(p.da) * 4.6; if (this.t % 2 === 0) FX.add({ x: p.x, y: p.y, vx: 0, vy: 0, g: 0, ring: 6, col: '#d8fff0', life: 8 }); }
     p.x += p.vx; p.y += p.vy; if (ix || iy) p.a = Math.atan2(p.vy, p.vx);
     p.x = clamp(p.x, 6, BAC.W - 6); p.y = clamp(p.y, bTop(p.x) + 6, bBot(p.x) - 6);
     for (const r of this.rocks) { const d = Math.hypot(p.x - r.x, p.y - r.y); if (d < r.r + 5) { const k = (r.r + 5 - d) / (d || 1); p.x += (p.x - r.x) * k; p.y += (p.y - r.y) * k; } }
     // clones trail the leader on a path history
     this.hist.unshift({ x: p.x, y: p.y }); if (this.hist.length > 160) this.hist.pop();
     this.cells[0].x = p.x; this.cells[0].y = p.y;
-    for (let i = 1; i < this.cells.length; i++) { const h = this.hist[Math.min(this.hist.length - 1, i * 9)] || p, c = this.cells[i]; c.x = lerp(c.x, h.x + Math.sin(this.t / 20 + i * 2) * 3, 0.2); c.y = lerp(c.y, h.y + Math.cos(this.t / 17 + i) * 3, 0.2); }
+    const nC = this.cells.length;
+    if (p.shield > 0 && nC > 1) for (let i = 1; i < nC; i++) {   // BIOFILM RING: the colony wraps around you and spins
+      const c = this.cells[i], a = this.t / 9 + (i - 1) * 6.283 / (nC - 1), rr = 15 + (nC > 4 ? 3 : 0); c.x = lerp(c.x, p.x + Math.cos(a) * rr, 0.35); c.y = lerp(c.y, p.y + Math.sin(a) * rr, 0.35);
+    }
+    else for (let i = 1; i < this.cells.length; i++) { const h = this.hist[Math.min(this.hist.length - 1, i * (p.dash > 0 ? 3 : 9))] || p, c = this.cells[i]; c.x = lerp(c.x, h.x + Math.sin(this.t / 20 + i * 2) * 3, 0.2); c.y = lerp(c.y, h.y + Math.cos(this.t / 17 + i) * 3, 0.2); }
     // eat
     for (const f of this.food) if (!f.got && this.cells.some(c => Math.hypot(c.x - f.x, c.y - f.y) < 8)) { f.got = true; p.bio++; sfx('select'); FX.burst(f.x, f.y, 4, ['#fff4a0', '#fff'], 1, 0, 12); }
     // divide
@@ -101,7 +110,7 @@ class BacteriaScene {
       if (this.cells.some(c => Math.hypot(c.x - h.x, c.y - h.y) < 9)) { if (p.shield > 0 || this.cells.length >= 3) { h.dead = true; FX.burst(h.x, h.y, 12, ['#ff9a50', '#fff'], 2, 0.04, 20); sfx('stomp'); } else { h.st = 'rest'; h.t = 70; this.lose('hunter'); } }
     }
     // ---- NEUTROPHIL: an immune cell that follows your chemical trail, nets you in sticky DNA, and swallows what it catches ----
-    if (!this.boss && this.zip <= 0 && p.x > BAC.ZIP + 40) { this.boss = { x: BAC.W - 90, y: (bTop(BAC.W - 90) + bBot(BAC.W - 90)) / 2, hp: 6, max: 6, st: 'enter', t: 90, vx: 0, vy: 0, netT: 120, gt: 0, flash: 0, ang: 0 }; sfx('boss'); AU.play && AU.play('boss'); FX.popText(p.x, p.y - 20, 'NEUTROPHIL!', '#ff80c0'); }
+    if (!this.boss && this.zip <= 0 && p.x > BAC.ZIP + 40) { this.boss = { x: BAC.W - 90, y: (bTop(BAC.W - 90) + bBot(BAC.W - 90)) / 2, hp: 6, max: 6, st: 'enter', t: 90, vx: 0, vy: 0, netT: 120, gt: 0, flash: 0, ang: 0 }; sfx('boss'); AU.play('neutro'); FX.popText(p.x, p.y - 20, 'NEUTROPHIL!', '#ff80c0'); }
     const B = this.boss;
     if (B && !this.bossDead) {
       p.x = Math.max(p.x, BAC.ZIP + 14);                                     // the zipper closes behind you
@@ -125,7 +134,7 @@ class BacteriaScene {
         B.x += Math.sin(this.t / 6) * 0.3;
         // a colony of 3+ rams the open cell: swarm damage, scaled by colony size
         const touching = this.cells.filter(c => Math.hypot(c.x - B.x, c.y - B.y) < 30).length;
-        if (touching >= 2 && this.t % 12 === 0) { B.hp -= touching * 0.06; B.flash = 6; sfx('bosshit'); FX.burst(B.x + (Math.random() - 0.5) * 30, B.y + (Math.random() - 0.5) * 30, 4, ['#fff', '#ffb0e0'], 1.6, 0.02, 14); if (B.hp <= 0) { this.bossDead = true; B.st = 'pop'; B.t = 0; AU.stop && AU.stop(); } }
+        if (touching >= 2 && this.t % 12 === 0) { B.hp -= touching * (p.dash > 0 ? 0.14 : 0.06); B.flash = 6; sfx('bosshit'); FX.burst(B.x + (Math.random() - 0.5) * 30, B.y + (Math.random() - 0.5) * 30, 4, ['#fff', '#ffb0e0'], 1.6, 0.02, 14); if (B.hp <= 0) { this.bossDead = true; B.st = 'pop'; B.t = 0; AU.stop && AU.stop(); } }
         if (--B.t <= 0 && !this.bossDead) { B.st = 'chase'; B.t = 0; B.netT = 60; }
       }
       // nets: slow DNA blobs that stick to the first cell they touch
