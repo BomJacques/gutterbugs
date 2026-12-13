@@ -7,6 +7,7 @@ const LANES = [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9];
 class DrainScene {
   constructor(level, drain) {
     this.level = level; this.drain = drain;
+    this.hose = !!(level && level.L && level.L.zone === 2);   // lawn drains are the inside of the garden hose
     this.r = rng(drain.seed + 17);
     this.len = CFG.drain.length; this.z = 0; this.vz = 0; this.walkP = 0;
     this.th = 0; this.thv = 0; this.h = 0; this.hv = 0;
@@ -156,8 +157,8 @@ class DrainScene {
     } else { this.dead = true; this.st = 90; AU.stop(); sfx('die'); }
   }
   draw(c) {
-    const t = this.t;
-    R(c, 0, 0, W, H, '#6e685d'); // pipe colour behind the rings: no grey-on-black edge to flicker
+    const t = this.t, hose = this.hose, DK = hose ? '#031008' : '#050506';
+    R(c, 0, 0, W, H, hose ? '#2a7a3e' : '#6e685d'); // pipe colour behind the rings: no grey-on-black edge to flicker
     const cz = this.z - D3.PZ, base = Math.floor(cz);
     const rings = [];
     for (let k = 16; k >= 0; k--) {
@@ -172,10 +173,10 @@ class DrainScene {
     for (let i = 0; i < rings.length; i++) {
       const g = rings[i];
       const seg = g.z % 2 === 0;
-      const base = seg ? '#736d62' : '#6e685d';
-      c.fillStyle = mix(base, '#050506', fog(g.dz));
+      const base = hose ? (seg ? '#2f8d48' : '#287a3c') : (seg ? '#736d62' : '#6e685d');
+      c.fillStyle = mix(base, DK, fog(g.dz));
       c.beginPath(); c.arc(g.cx, g.cy, g.s, 0, TAU); c.fill();
-      c.strokeStyle = mix('#5e5950', '#050506', fog(g.dz)); c.lineWidth = Math.max(1, g.s * 0.015);
+      c.strokeStyle = mix(hose ? '#62d88a' : '#5e5950', DK, fog(g.dz)); c.lineWidth = Math.max(1, g.s * (hose ? 0.03 : 0.015));
       c.stroke();
     }
     // end: daylight or darkness
@@ -184,17 +185,31 @@ class DrainScene {
       const s = D3.FOC / Math.max(0.3, endDz);
       c.fillStyle = '#fff6d0'; c.beginPath(); c.arc(W / 2, D3.VY - D3.CAMY * s, s, 0, TAU); c.fill();
       c.fillStyle = '#8fd0ff'; c.beginPath(); c.arc(W / 2, D3.VY - D3.CAMY * s - s * 0.2, s * 0.7, Math.PI, TAU); c.fill();
-    } else { c.fillStyle = '#050506'; c.beginPath(); c.arc(W / 2, D3.VY - D3.CAMY * 9, 10, 0, TAU); c.fill(); }
+    } else { c.fillStyle = DK; c.beginPath(); c.arc(W / 2, D3.VY - D3.CAMY * 9, 10, 0, TAU); c.fill(); }
     // water trickle + longitudinal seams
-    for (let i = 0; i + 1 < rings.length; i++) {
+    for (let i = 0; !hose && i + 1 < rings.length; i++) {
       const a = rings[i], b = rings[i + 1];
       const pt = (g, th) => [g.cx + Math.sin(th - this.rot) * g.s, g.cy + Math.cos(th - this.rot) * g.s];
       const [x0, y0] = pt(a, -0.16), [x1, y1] = pt(a, 0.16), [x2, y2] = pt(b, 0.16), [x3, y3] = pt(b, -0.16);
-      c.fillStyle = mix('#4a5c62', '#050506', fog(a.dz));
+      c.fillStyle = mix('#4a5c62', DK, fog(a.dz));
       c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x2, y2); c.lineTo(x3, y3); c.fill();
-      c.strokeStyle = mix('#7c766a', '#050506', fog(a.dz)); c.lineWidth = 1;
+      c.strokeStyle = mix('#7c766a', DK, fog(a.dz)); c.lineWidth = 1;
       for (const th of [-1.4, 1.4, Math.PI]) { const [p0, q0] = pt(a, th), [p1, q1] = pt(b, th); c.beginPath(); c.moveTo(p0, q0); c.lineTo(p1, q1); c.stroke(); }
-      if ((a.z * 37) % 11 < 2) { const [rx, ry] = pt(a, 2.2); c.fillStyle = mix('#3a5a2a', '#050506', fog(a.dz)); c.beginPath(); c.arc(rx, ry, a.s * 0.08, 0, TAU); c.fill(); }
+      if ((a.z * 37) % 11 < 2) { const [rx, ry] = pt(a, 2.2); c.fillStyle = mix('#3a5a2a', DK, fog(a.dz)); c.beginPath(); c.arc(rx, ry, a.s * 0.08, 0, TAU); c.fill(); }
+    }
+    // HOSE INTERIOR: braided green rubber lit by sun through the wall, a pool of water along the floor
+    if (hose) for (let i = 0; i + 1 < rings.length; i++) {
+      const a = rings[i], b = rings[i + 1], f = fog(a.dz);
+      const pt = (g, th) => [g.cx + Math.sin(th - this.rot) * g.s, g.cy + Math.cos(th - this.rot) * g.s];
+      const quad = (th0, th1, col) => { const [x0, y0] = pt(a, th0), [x1, y1] = pt(a, th1), [x2, y2] = pt(b, th1), [x3, y3] = pt(b, th0); c.fillStyle = mix(col, DK, f); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x2, y2); c.lineTo(x3, y3); c.fill(); };
+      quad(Math.PI - 0.8, Math.PI + 0.8, '#47b862');            // sunlit top wall
+      quad(Math.PI - 0.35, Math.PI + 0.35, '#8fe8a0');
+      quad(-0.55, 0.55, '#2c6f9e'); quad(-0.32, 0.32, '#4aa0d2'); // water along the floor
+      if ((a.z + Math.floor(t / 5)) % 4 === 0) quad(-0.12, 0.12, '#c4f2ff');   // moving glint
+      c.strokeStyle = mix('#46b064', DK, f); c.lineWidth = 1;     // braid of the reinforcing thread
+      for (let k = 0; k < 12; k++) { const th = k * TAU / 12, [p0, q0] = pt(a, th), [p1, q1] = pt(b, th + 0.26); c.beginPath(); c.moveTo(p0, q0); c.lineTo(p1, q1); c.stroke(); }
+      if ((a.z * 53) % 7 < 1.3) { const [bx, by] = pt(a, ((a.z * 13) % 10) / 12 - 0.4); c.fillStyle = mix('#e0f6ff', DK, f); c.beginPath(); c.arc(bx, by - a.s * 0.05, Math.max(1, a.s * 0.035), 0, TAU); c.fill(); }   // bubble
+      if ((a.z * 29) % 9 < 1) { const [dx, dy] = pt(a, Math.PI + ((a.z * 7) % 5 - 2) * 0.2); c.fillStyle = mix('#bfeaff', DK, f); c.fillRect(Math.round(dx), Math.round(dy + ((t + a.z * 9) % 24) * a.s * 0.012), 1, 2); }   // condensation drip
     }
     // objects far -> near
     const list = [];
