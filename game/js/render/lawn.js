@@ -48,14 +48,21 @@ function bakeLawnBG() {
 
 // ---------- live grass ----------
 // sway: wind (shared with atmospherics) + per-blade phase; push: bend away from the hero within ~22px
+// Blades are cached as tiny sprites keyed by (height, tip offset, colour): one drawImage instead of 4-8 pixel lines.
+const BLADE_CACHE = new Map();
+function bladeSprite(h, dx, col, hi) {
+  const key = h + '|' + dx + '|' + col + '|' + (hi || ''), hit = BLADE_CACHE.get(key); if (hit) return hit;
+  const mdx = Math.round(dx * 0.45), xmin = Math.min(0, dx, mdx) - 1, xmax = Math.max(1, dx + 1, mdx + 1) + 1, sw = xmax - xmin + 1, sh = h + 3;
+  const cv2 = document.createElement('canvas'); cv2.width = sw; cv2.height = sh; const g = cv2.getContext('2d'), ox = -xmin, oy = h + 1;
+  line(g, ox, oy, ox + mdx, oy - h * 0.5, col); line(g, ox + mdx, oy - h * 0.5, ox + dx, oy - h, col);
+  if (h > 24) { line(g, ox + 1, oy, ox + mdx + 1, oy - h * 0.5, col); line(g, ox + mdx + 1, oy - h * 0.5, ox + dx, oy - h, col); } // true-scale blades are 3-4mm wide
+  if (hi) P(g, ox + dx, oy - h, hi);
+  const o = { cv: cv2, ox, oy }; BLADE_CACHE.set(key, o); return o;
+}
 function blade(c, x, y, h, lean, col, hi, t, wx, push) {
-  const sway = Math.sin(t / 37 + wx * 0.11) * (1 + ATM.wind * 0.08) + ATM.wind * 0.12;
-  const tip = x + lean + sway * h / 18 + push * h / 14;
-  const mx = x + (tip - x) * 0.45 + sway * 0.3;
-  line(c, x, y, mx, y - h * 0.5, col);
-  line(c, mx, y - h * 0.5, tip, y - h, col);
-  if (h > 24) { line(c, x + 1, y, mx + 1, y - h * 0.5, col); line(c, mx + 1, y - h * 0.5, tip, y - h, col); } // true-scale blades are 3-4mm wide
-  if (hi) P(c, Math.round(tip), Math.round(y - h), hi);
+  const w = ATM.windAt(wx, t), sway = Math.sin(t / 37 + wx * 0.11) * (1 + w * 0.08) + w * 0.15;
+  const hh = (Math.round(h / 2) * 2) | 0, dx = clamp(Math.round(lean + sway * hh / 18 + push * hh / 14), -16, 16), s = bladeSprite(hh, dx, col, hi);
+  c.drawImage(s.cv, Math.round(x) - s.ox, Math.round(y) - s.oy);
 }
 function grassPush(S, wx, y) {
   const p = S && S.player; if (!p || p.dead) return 0;
@@ -86,7 +93,7 @@ function drawLawnLevel(c, L, cam, t) {
     for (let sx = -4 - (off % n); sx < W + 4; sx += n) {
       const wx = Math.round(sx + off), hsh = hash(wx * 3 + f * 100);
       if (hsh > 0.955) { // wildflowers & clover heads on thin stems, nodding in the wind
-        const fy = Math.round(y0 - cy * (f - 0.6) * 0.6), fh = 10 + hsh * 40 * f, fx = sx + Math.round(Math.sin(t / 37 + wx * 0.11) * 1.5), kind = (hsh * 1000 | 0) % 3;
+        const fy = Math.round(y0 - cy * (f - 0.6) * 0.6), fh = 10 + hsh * 40 * f, fx = sx + Math.round(Math.sin(t / 37 + wx * 0.11) * 1.5 + ATM.windAt(wx, t) * 0.07 * fh / 20), kind = (hsh * 1000 | 0) % 3;
         line(c, sx, fy, fx, fy - fh, '#3e7a2e');
         if (kind === 0) { R(c, fx - 2, fy - fh - 2, 5, 5, '#f4f0e0'); R(c, fx - 1, fy - fh - 1, 3, 3, '#f0c020'); P(c, fx, fy - fh - 3, '#fff'); P(c, fx, fy - fh + 3, '#fff'); }   // daisy
         else if (kind === 1) { R(c, fx - 2, fy - fh - 2, 5, 4, '#e8e0f8'); R(c, fx - 1, fy - fh - 3, 3, 1, '#c8b8f0'); P(c, fx, fy - fh + 2, '#b8a8e0'); }                         // clover head
@@ -162,7 +169,7 @@ function drawLawnSolid(c, s, x, y, t, cy, L) {
   const w = s.w, h = s.h;
   if (s.z2 === 'clover') { // trifoliate clover pad on a stem; dips when stood on
     const sag = Math.round(s.sag || 0), g0 = L ? groundAt(L, s.x + w / 2) : GY, gy = (g0 === g0 ? g0 : GY + 8) - cy;
-    line(c, x + w / 2, y + 3 + sag, x + w / 2 + Math.sin(t / 40 + s.x) * 1.5, gy, '#4a8a2c', 2);
+    line(c, x + w / 2, y + 3 + sag, x + w / 2 + Math.sin(t / 40 + s.x) * 1.5 + ATM.windAt(s.x, t) * 0.05, gy, '#4a8a2c', 2);
     for (let k = 0; k < 3; k++) {
       const lx = x + w * (0.2 + k * 0.3), ly = y + 2 + sag + (k === 1 ? -1 : 1);
       sh(c, lx, ly, w * 0.19, 3.4, (k - 1) * 0.25, '#4caa3a');
@@ -251,8 +258,10 @@ function drawSprinkler(c, s, cam, t) {
   if (warn && (t >> 2) % 2) { P(c, x - 2, y - 7, '#c8ecff'); P(c, x + 2, y - 8, '#ffffff'); }
   if (on) {
     const k = Math.min(1, ph / 10), top = y - 6 - s.jet * k;
-    c.globalAlpha = 0.45; R(c, x - 4, top, 8, y - 6 - top, '#8ccaf4'); c.globalAlpha = 0.8; R(c, x - 1, top, 2, y - 6 - top, '#e8f8ff'); c.globalAlpha = 1;
-    for (let i = 0; i < 6; i++) { const yy = top + ((t * 3 + i * 23) % Math.max(1, (y - 6 - top))); P(c, x - 3 + (i % 3) * 3, Math.round(yy), '#ffffff'); }
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI + Math.sin(t / 7 + i) * 0.2; P(c, Math.round(x + Math.cos(a) * 9 * (1 + (t + i * 5) % 9 / 9)), Math.round(top - Math.sin(a) * 6 + ((t + i * 5) % 9)), '#c8ecff'); }
+    const lean = ATM.windAt(s.x, t) * 0.1, jh = y - 6 - top, shiftAt = f => Math.round(lean * f * f);   // the jet leans downwind, more at the top
+    for (let k = 0; k < 3; k++) { const y0 = y - 6 - jh * (k + 1) / 3, sh = shiftAt((k + 1) / 3);
+      c.globalAlpha = 0.45; R(c, x - 4 + sh, Math.round(y0), 8, Math.ceil(jh / 3) + 1, '#8ccaf4'); c.globalAlpha = 0.8; R(c, x - 1 + sh, Math.round(y0), 2, Math.ceil(jh / 3) + 1, '#e8f8ff'); c.globalAlpha = 1; }
+    for (let i = 0; i < 6; i++) { const yy = top + ((t * 3 + i * 23) % Math.max(1, jh)); P(c, x - 3 + (i % 3) * 3 + shiftAt(1 - (yy - top) / Math.max(1, jh)), Math.round(yy), '#ffffff'); }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI + Math.sin(t / 7 + i) * 0.2; P(c, Math.round(x + shiftAt(1) + Math.cos(a) * 9 * (1 + (t + i * 5) % 9 / 9) + lean * 0.4 * ((t + i * 5) % 9) / 9), Math.round(top - Math.sin(a) * 6 + ((t + i * 5) % 9)), '#c8ecff'); }
   }
 }

@@ -381,7 +381,7 @@ function drawGutterFloor(c, L, cam, t) {
     const silt = Math.max(0, Math.sin((wx + seg * 97) / 70) * 3 - 1.4) | 0;     // sand/silt drifts left by runoff
     if (silt && hs < 0.8) { R(c, sx, y - silt + 1, 2, silt, '#bfa77c'); if (h1 > 0.5) P(c, sx, y - silt + 1, '#d8c49a'); }
     if (hs > 0.7 && sx0 > 380 && sx0 < 470) { R(c, sx, y, 2, 2, '#4e7a2e'); if (h1 > 0.4) R(c, sx, y - 1 - ((h1 * 3) | 0), 1, 2 + ((h1 * 3) | 0), '#6a9a3a'); } // moss mat
-    if (h1 > 0.985) { line(c, sx, y, sx - 3, y - 14, '#5a8a2a'); line(c, sx, y, sx + 4, y - 11, '#6a9a32'); line(c, sx + 1, y, sx + 1, y - 17, '#4a7a22'); } // weed in the joint
+    if (h1 > 0.985) { const wl = Math.round(ATM.windAt(wx, t) * 0.05 + Math.sin(t / 30 + wx) * 0.6); line(c, sx, y, sx - 3 + wl, y - 14, '#5a8a2a'); line(c, sx, y, sx + 4 + wl, y - 11, '#6a9a32'); line(c, sx + 1, y, sx + 1 + wl, y - 17, '#4a7a22'); } // weed in the joint
     R(c, sx, y + 16, 2, 3, '#9e998c');
     R(c, sx, y + 19, 2, H, '#4a4a50');
     if (h1 < 0.18) R(c, sx, y + 4 + ((h1 * 100) | 0) % 10, 2, 1, '#a8a294');
@@ -426,7 +426,7 @@ function drawDecor(c, d, cx, cy, t) {
     case 'leafbit': poly(c, [x - 8, y, x, y - 3, x + 8, y, x, y + 1], d.col); break;
     case 'pebble': ell(c, x, y - 2, 3 + d.s, 2 + d.s * 0.6, '#8a857a'); P(c, x - 1, y - 3, '#c8c2b4'); break;
     case 'twig': line(c, x - d.s, y, x + d.s, y - 2, '#6a4a2a', 2); break;
-    case 'grass': for (let i = 0; i < 5; i++) line(c, x + i * 3, y, x + i * 3 + (i - 2) * 3, y - 10 - (i % 2) * 6 + Math.round(Math.sin(t / 30 + i) * 1), '#5a9a3a'); break;
+    case 'grass': for (let i = 0; i < 5; i++) line(c, x + i * 3, y, x + i * 3 + (i - 2) * 3 + Math.round(ATM.windAt(x, t) * 0.05 * (1 + (i % 2) * 0.5)), y - 10 - (i % 2) * 6 + Math.round(Math.sin(t / 30 + i) * 1), '#5a9a3a'); break;
     case 'receipt': poly(c, [x - 14, y, x + 12, y - 2, x + 14, y - 8, x - 12, y - 6], '#f4f2ea'); for (let i = 0; i < 4; i++) R(c, x - 8 + i * 5, y - 5, 3, 1, '#a0a0a0'); break;
   }
 }

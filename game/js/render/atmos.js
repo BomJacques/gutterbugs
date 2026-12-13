@@ -10,6 +10,9 @@ const ATM = {
   BANDS: { far: { par: 0.7, size: 1, haze: 0.45 }, mid: { par: 1.1, size: 1, haze: 0 }, near: { par: 1.45, size: 2, haze: -0.4 } },
   SW: { kx: 10, ky: 8, damp: 1.5, sig: 350, tau: 0.08, vmax: 80, dart: 150 },
   swarms: [], motes: [], seeds: [], leaves: [], span: W + 80,
+  // one wind for everything: the global swell plus gust waves that roll across the world, so a gust visibly
+  // travels through the grass instead of bending every blade at once. wx = world x, t = frame count.
+  windAt(wx, t) { return this.wind * (1 + 0.42 * Math.sin(wx / 110 - t / 38) + 0.2 * Math.sin(wx / 47 - t / 17)); },
   gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); },
   reset() {
     this.swarms = []; this.motes = []; this.seeds = []; this.leaves = [];
@@ -36,6 +39,7 @@ const ATM = {
     // wind: slow swell with occasional gusts
     if (--this.windT <= 0) { this.windT = 200 + Math.random() * 400; this.gust = Math.random() < 0.35 ? 30 + Math.random() * 40 : 0; }
     this.wind = lerp(this.wind, 8 + Math.sin(t / 500) * 10 + this.gust, 0.01);
+    FX.wind = this.wind;
     const k = Math.sqrt(2 * dt / S.tau) * S.sig;
     for (const s of this.swarms) {
       s.cx += Math.sin(t / 300 + s.r) * 0.05;

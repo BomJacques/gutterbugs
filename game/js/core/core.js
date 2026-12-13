@@ -280,7 +280,8 @@ const FX = {
   },
   popText(x, y, str, col) { this.add({ x, y, vx: 0, vy: -0.6, g: 0, txt: str, col: col || '#fff', life: 50 }); },
   update() {
-    for (const p of this.list) { p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life--; if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; } }
+    const wd = this.wind || 0;
+    for (const p of this.list) { p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life--; if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; } if (wd && p.g < 0.07 && !p.shard && !p.txt && !p.ring) p.x += wd * 0.012; }
     this.list = this.list.filter(p => p.life > 0);
   },
   draw(c, cx, cy) {
@@ -296,7 +297,7 @@ const FX = {
       R(c, p.x - cx - s / 2, p.y - cy - s / 2, s, s, p.col);
     }
   },
-  clear() { this.list = []; }
+  clear() { this.list = []; this.wind = 0; }
 };
 
 const G = { frame: 0, scene: null, hero: 0, lives: 3, score: 0, aphids: 0, power: 0, nextLife: 100, continues: 2, zone: 0, act: 0 };
