@@ -93,6 +93,34 @@
   document.addEventListener('dblclick', e => e.preventDefault());
   addEventListener('blur', padClear);
 
+  // ---- tap anywhere on the opening / title / story screens (so a zoomed page can never trap you there) ----
+  const TAPSCREENS = ['BootScene', 'TitleScene', 'StoryScene', 'ZoneClearScene', 'GameOverScene'];
+  document.addEventListener('pointerdown', e => {
+    if (e.target.closest && e.target.closest('#tc .c')) return;
+    if (typeof G !== 'undefined' && G.scene && TAPSCREENS.indexOf(G.scene.constructor.name) >= 0) { unlock(); setKey('KeyZ', true); setTimeout(() => setKey('KeyZ', false), 90); }
+  });
+
+  // ---- if the page does get pinch-zoomed: keep the controls inside the visible area and try to snap back to 1x ----
+  const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]');
+  if (vv && meta) {
+    const base = meta.content; let tmr = 0, fingers = 0;
+    document.addEventListener('touchstart', e => { fingers = e.touches.length; }, true);
+    document.addEventListener('touchend', e => { fingers = e.touches.length; }, true);
+    const snapBack = () => {
+      if (vv.scale <= 1.02 || fingers > 0) return;
+      meta.content = 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+      setTimeout(() => { meta.content = base; }, 300);
+    };
+    const fitVV = () => {
+      if (vv.scale > 1.02) {
+        root.style.inset = 'auto'; root.style.left = vv.offsetLeft + 'px'; root.style.top = vv.offsetTop + 'px';
+        root.style.width = vv.width + 'px'; root.style.height = vv.height + 'px';
+        clearTimeout(tmr); tmr = setTimeout(snapBack, 500);
+      } else { root.style.inset = ''; root.style.left = root.style.top = root.style.width = root.style.height = ''; }
+    };
+    vv.addEventListener('resize', fitVV); vv.addEventListener('scroll', fitVV); fitVV();
+  }
+
   // ---- title-screen extras (new game, hub mode, seed, classic) only on the title ----
   setInterval(() => { root.classList.toggle('title', (typeof G !== 'undefined' && G.scene instanceof TitleScene)); }, 150);
 })();
